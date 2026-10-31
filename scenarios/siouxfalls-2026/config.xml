@@ -12,6 +12,7 @@
 	<module name="global">
 		<param name="coordinateSystem" value="EPSG:26914" />
 		<param name="insistingOnDeprecatedConfigVersion" value="false" />
+		<param name="randomSeed" value="4711" />
 	</module>
 
 	<module name="network">

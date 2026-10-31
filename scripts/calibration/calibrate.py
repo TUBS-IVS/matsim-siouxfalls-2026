@@ -447,7 +447,7 @@ def make_progress_callback(target: dict[str, float], tol: float,
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Command line of main(); paths are resolved here, because main() changes into the study directory."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--name", default="asc-case1-v2", help="Study name (directory under calibration/)")
+    ap.add_argument("--name", default="base", help="Study name (directory under calibration/)")
     ap.add_argument("--config", type=Path, default=CONFIG,
                     help="MATSim scenario config (default: scenarios/siouxfalls-2026/config.xml)")
     ap.add_argument("--iterations", type=int, default=400, help="MATSim iterations per calibration run")

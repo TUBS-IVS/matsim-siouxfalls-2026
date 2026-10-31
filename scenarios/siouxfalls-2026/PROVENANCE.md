@@ -68,6 +68,7 @@ The calibrated mode constants of ptopt (study `sf26-d13-case1`, run 007, without
 | controller `compressionType`, `overwriteFiles` | set by the cable car runner: `gzip`, `deleteDirectoryIfExists` | in the file, same values |
 | transit `routingAlgorithmType` | set by the cable car runner: `SwissRailRaptor` | in the file, same value (also the MATSim default) |
 | controller `outputDirectory` | `output/siouxfalls-osm` | `output/siouxfalls-2026` |
+| global `randomSeed` | not in the file (MATSim default 4711) | `4711` written explicitly, same behaviour; `--sample` keys its draw on it, so changing it changes the persons kept |
 | comments | named design documents and files of other repositories | rewritten without them |
 
 Everything else is unchanged: the mode constants -0.246 (car), 0.052 (pt), 0 (walk) are the start values of the

@@ -22,6 +22,7 @@ package org.matsim.run;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -197,9 +198,29 @@ public class RunSiouxFalls2026 extends MATSimApplication {
 		if (!unknown.isEmpty()) {
 			throw new IllegalArgumentException("Unknown config modules " + unknown + " (from the config file, --yaml or --config:)");
 		}
+		Set<String> unknownSets = new java.util.TreeSet<>();
+		for (ConfigGroup module : config.getModules().values()) {
+			collectPlainParameterSets(module, module.getName(), unknownSets);
+		}
+		if (!unknownSets.isEmpty()) {
+			throw new IllegalArgumentException("Unknown parameter sets " + unknownSets + " (from the config file, --yaml or --config:)");
+		}
 		Map<String, Double> constants = new TreeMap<>();
 		config.scoring().getModes().forEach((mode, params) -> constants.put(mode, params.getConstant()));
 		LOG.info("Mode constants of the run: {}", constants);
+	}
+
+	/** Collects the parameter sets below {@code group} that are a plain {@link ConfigGroup}: a misspelt type under a module that falls back to it. */
+	private static void collectPlainParameterSets(ConfigGroup group, String path, Set<String> unknown) {
+		for (Collection<? extends ConfigGroup> sets : group.getParameterSets().values()) {
+			for (ConfigGroup set : sets) {
+				String setPath = path + "." + set.getName();
+				if (set.getClass() == ConfigGroup.class) {
+					unknown.add(setPath);
+				}
+				collectPlainParameterSets(set, setPath, unknown);
+			}
+		}
 	}
 
 	@Override

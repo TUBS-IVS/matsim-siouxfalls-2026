@@ -48,7 +48,7 @@ From an IDE, run the main class `org.matsim.run.RunSiouxFalls2026` with the same
 | `--runId <id>` | Run id, the prefix of the output files. |
 | `--yaml <file>` | Config values in yaml, applied after the config file, e.g. the mode constants of a calibration run (`scoring: scoringParameters: - modeParams: - mode: car constant: -0.2`). |
 | `--config:<module>.<param>=<value>` | Set one config value, applied after `--yaml`. Example: `--config:global.numberOfThreads=8`. |
-| `--sample <f>` | Run a sample f in [0.001, 1] of the persons. Each person is kept by a draw keyed on `global.randomSeed` and its id, so the same persons are kept in every run. Sets the flow and storage capacity factors to f, scales seats and standing room of the buses by f and, below 1, switches SwissRailRaptor's capacity learning off. |
+| `--sample <f>` | Run a sample f in [0.001, 1] of the persons. Each person is kept by a draw keyed on `global.randomSeed` (4711 in `config.xml`) and its id, so the same persons are kept in every run. Sets the flow and storage capacity factors to f, scales seats and standing room of the buses by f and, below 1, switches SwissRailRaptor's capacity learning off. |
 | `--plans <file>` | Input plans, e.g. the plans of an earlier run. A `--config:plans.inputPlansFile=` wins over it. |
 | `--help` | Print all options. |
 
@@ -72,7 +72,7 @@ To check a run, count the fare events against the pt trips:
     python scripts/check_pt_fare.py output/test
 
 It prints the pt trips (`output_trips.csv.gz`, `main_mode` pt), the number and sum of the `pt fare` money events
-(`output_events.xml.gz`) and the ratios. A run should show 1.0 fare events and -1.50 USD per pt trip. The same
+(`output_events.xml.gz`) and the ratios. A run should show about 1.0 fare events per pt trip (trips the router answered with a direct walk pay nothing) and -1.50 USD per fare event. The same
 script reads the output of a run with the older fare of the cable car module (same purpose), so the two can be
 compared. Note that the cable car module charged at the first boarding and the vsp module charges at the end of the
 trip: a trip still running at the end of the simulation paid before and does not pay now.

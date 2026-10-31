@@ -138,23 +138,39 @@ class RunSiouxFalls2026Test {
 		assertThatThrownBy(() -> config("run", "--yaml", param.toString())).hasMessageContaining("konstant");
 	}
 
-	/** A failure is a non-zero exit code: main exits with the code picocli returns for the command line. */
 	@Test
-	void aFailureGivesANonZeroExitCode() {
-		assertThat(exitCode("--sample", "5")).isNotZero();
-		assertThat(exitCode("--sample", "abc")).isNotZero();
-		assertThat(exitCode("--bogus")).isNotZero();
-		assertThat(exitCode("--iterations", "5", "--config:controller.lastIteration=7")).isNotZero();
-		assertThatThrownBy(() -> MATSimApplication.execute(RunSiouxFalls2026Probe.class, "run", "--bogus"))
-			.isInstanceOf(IllegalArgumentException.class);
+	void aYamlWithAMisspeltParameterSetUnderAPlainModuleIsRejected() throws IOException {
+		Path set = tmp.resolve("unknown-set.yaml");
+		Files.writeString(set, String.join("\n", "global:", "  modeParamz:", "  - mode: car", ""));
+
+		assertThatThrownBy(() -> config("run", "--yaml", set.toString())).hasMessageContaining("modeParamz");
 	}
 
-	private static int exitCode(String... args) {
-		List<String> all = new ArrayList<>(List.of(args));
-		all.add("run");
-		CommandLine cli = new CommandLine(new RunSiouxFalls2026Probe());
-		cli.setErr(new java.io.PrintWriter(java.io.Writer.nullWriter()));
-		return cli.execute(all.toArray(new String[0]));
+	/**
+	 * A failure is a non-zero exit code of the real {@code main}, run in its own JVM. The class path goes through a java argument
+	 * file: on Windows it can be longer than a command line may be.
+	 */
+	@Test
+	void aFailureGivesANonZeroExitCode() throws Exception {
+		assertThat(exitCodeOfMain("run", "--output", "must-not-exist", "--sample", "5")).isNotZero();
+		assertThat(exitCodeOfMain("run", "--output", "must-not-exist", "--sample", "abc")).isNotZero();
+		assertThat(exitCodeOfMain("--bogus")).isNotZero();
+		assertThat(exitCodeOfMain("run", "--iterations", "5", "--config:controller.lastIteration=7")).isNotZero();
+		assertThat(exitCodeOfMain("--help")).isZero();
+		assertThat(Files.exists(Path.of("must-not-exist"))).isFalse();
+	}
+
+	private static int exitCodeOfMain(String... args) throws Exception {
+		Path argFile = Files.createTempFile(tmp, "classpath", ".args");
+		String classPath = System.getProperty("java.class.path").replace('\\', '/');
+		Files.writeString(argFile, "-cp \"" + classPath + "\"\n");
+		List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+			"@" + argFile, RunSiouxFalls2026.class.getName()));
+		command.addAll(List.of(args));
+		Path log = Files.createTempFile(tmp, "main", ".log");
+		Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+		assertThat(process.waitFor(5, java.util.concurrent.TimeUnit.MINUTES)).as("main finished").isTrue();
+		return process.exitValue();
 	}
 
 	@Test

@@ -39,7 +39,7 @@ most 0.3 pp in the 50 iterations before the annealer's switch-off), or after `--
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--name <name>` | `asc-case1-v2` | Study directory under `calibration/`. A study of the same name is resumed; the settings in its `study.json` must then match, otherwise the script stops. |
+| `--name <name>` | `base` | Study directory under `calibration/`. A study of the same name is resumed; the settings in its `study.json` must then match, otherwise the script stops. |
 | `--config <file>` | `scenarios/siouxfalls-2026/config.xml` | MATSim config of the runs. |
 | `--iterations <n>` | 400 | MATSim iterations per run. |
 | `--trials <n>` | 15 | Upper bound on the number of runs. |
