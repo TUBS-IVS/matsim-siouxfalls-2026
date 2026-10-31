@@ -63,7 +63,7 @@ FIXED_MODE = "walk"
 TARGET = {"car": 0.6390, "pt": 0.2642, "walk": 0.0968}
 TARGET_SOURCE = "Chakirov & Fourie (2014), Tab. 10, Case 1 (mean over 5 seeds)"
 
-# Start constants: the values of scenarios/siouxfalls-2026/config.xml
+# Start constants of study base-case1 (docs/CALIBRATION-RESULTS.md); the calibrated values are in config.xml
 CONFIG_ASC = {"car": -0.246, "pt": 0.052, "walk": 0.0}
 
 # Stop once every mode is at most this far from the target (share, not pp) ...
