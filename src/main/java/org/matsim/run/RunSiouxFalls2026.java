@@ -23,6 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import ch.sbb.matsim.config.SwissRailRaptorConfigGroup;
 import org.apache.commons.rng.simple.RandomSource;
@@ -36,8 +39,10 @@ import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.vsp.pt.fare.PtFareConfigGroup;
 import org.matsim.contrib.vsp.pt.fare.PtFareModule;
 import org.matsim.core.config.Config;
+import org.matsim.core.config.ConfigGroup;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.controler.Controler;
+import org.matsim.core.scenario.ScenarioUtils;
 import org.matsim.vehicles.VehicleCapacity;
 import org.matsim.vehicles.VehicleType;
 import picocli.CommandLine;
@@ -55,8 +60,14 @@ import picocli.CommandLine;
  *
  * <p>Order: config file, then {@code --plans} and {@code --sample} ({@link #prepareConfig}), then {@code --yaml}, then the
  * {@code --config:} overrides, then {@code --iterations}, {@code --output} and {@code --runId}.
+ *
+ * <p>Checks, so that nothing is silently ignored or shadowed: an argument that is neither an option nor a {@code --config:} override
+ * fails; a {@code --config:} override of {@code controller.lastIteration}, {@code controller.outputDirectory} or
+ * {@code controller.runId} fails if {@code --iterations}, {@code --output} or {@code --runId} is given too (they would win over it);
+ * a config module that MATSim does not know (from {@code --yaml}, for example a misspelt module name) fails. A failure gives a
+ * non-zero exit code.
  */
-@CommandLine.Command(header = ":: Sioux Falls 2026 ::", version = "2026.1",
+@CommandLine.Command(name = "RunSiouxFalls2026", header = ":: Sioux Falls 2026 ::", version = "2026.1",
 	description = {"", "The Sioux Falls 2026 base scenario. Use \"run\" to run it."})
 public class RunSiouxFalls2026 extends MATSimApplication {
 
@@ -78,6 +89,14 @@ public class RunSiouxFalls2026 extends MATSimApplication {
 		+ " directory. A --config:plans.inputPlansFile override wins over it.")
 	private Path plans;
 
+	/** The parsed command line, for the arguments MATSimApplication leaves unchecked. */
+	@CommandLine.Spec
+	private CommandLine.Model.CommandSpec spec;
+
+	/** The {@code --config:} parameters that {@code --iterations}, {@code --output} and {@code --runId} set after the overrides. */
+	private static final Map<String, String> SHADOWED = Map.of("controller.lastiteration", "--iterations",
+		"controller.outputdirectory", "--output", "controller.runid", "--runId");
+
 	public RunSiouxFalls2026() {
 		this(null);
 	}
@@ -89,12 +108,16 @@ public class RunSiouxFalls2026 extends MATSimApplication {
 		this.configPath = CONFIG;
 	}
 
+	/** Runs the command line; {@code run} is added when it is missing. Exits the JVM with a non-zero code on a failure. */
 	public static void main(String[] args) {
-		MATSimApplication.run(RunSiouxFalls2026.class, args);
+		MATSimApplication.runWithDefaults(RunSiouxFalls2026.class, args);
 	}
 
 	@Override
 	protected Config prepareConfig(Config config) {
+		if (spec != null && spec.commandLine().getParseResult() != null) {
+			checkOverrides(spec.commandLine().getParseResult().unmatched());
+		}
 		// typed groups: the ptFare module of the file becomes a PtFareConfigGroup; swissRailRaptor is registered so that a
 		// --config:swissRailRaptor.* override finds it although the file does not list it
 		ConfigUtils.addOrGetModule(config, PtFareConfigGroup.class);
@@ -116,6 +139,67 @@ public class RunSiouxFalls2026 extends MATSimApplication {
 			}
 		}
 		return config;
+	}
+
+	/**
+	 * Fails on an argument that is neither an option nor a {@code --config:} override, and on a {@code --config:} override that
+	 * {@code --iterations}, {@code --output} or {@code --runId} would replace.
+	 */
+	void checkOverrides(List<String> unmatched) {
+		for (int i = 0; i < unmatched.size(); i++) {
+			String arg = unmatched.get(i);
+			String key;
+			if (arg.startsWith("--config:")) {
+				key = arg.substring("--config:".length());
+			} else if (arg.startsWith("-c:")) {
+				key = arg.substring("-c:".length());
+			} else {
+				throw new IllegalArgumentException("Unknown argument " + arg + " (see --help)");
+			}
+			if (key.contains("=")) {
+				key = key.substring(0, key.indexOf('='));
+			} else {
+				i++; // the separate form --config:<module>.<param> <value>
+			}
+			String normalized = key.toLowerCase(java.util.Locale.ROOT).replaceFirst("^controler\\.", "controller.");
+			String option = SHADOWED.get(normalized);
+			boolean given = switch (option == null ? "" : option) {
+				case "--iterations" -> iterations > -1;
+				case "--output" -> output != null;
+				case "--runId" -> runId != null;
+				default -> false;
+			};
+			if (given) {
+				throw new IllegalArgumentException(arg + " and " + option + " set the same value; " + option
+					+ " would win over the override. Give only one of them.");
+			}
+		}
+	}
+
+	/** Checks the config after {@code --yaml} and the {@code --config:} overrides, then loads the scenario. */
+	@Override
+	protected Scenario createScenario(Config config) {
+		checkConfig(config);
+		return ScenarioUtils.loadScenario(config);
+	}
+
+	/**
+	 * Fails if the config holds a module MATSim does not know (a plain {@link ConfigGroup}, which {@code --yaml} creates for an
+	 * unknown module name), and logs the mode constants the run uses.
+	 */
+	static void checkConfig(Config config) {
+		Set<String> unknown = new java.util.TreeSet<>();
+		for (ConfigGroup module : config.getModules().values()) {
+			if (module.getClass() == ConfigGroup.class) {
+				unknown.add(module.getName());
+			}
+		}
+		if (!unknown.isEmpty()) {
+			throw new IllegalArgumentException("Unknown config modules " + unknown + " (from the config file, --yaml or --config:)");
+		}
+		Map<String, Double> constants = new TreeMap<>();
+		config.scoring().getModes().forEach((mode, params) -> constants.put(mode, params.getConstant()));
+		LOG.info("Mode constants of the run: {}", constants);
 	}
 
 	@Override

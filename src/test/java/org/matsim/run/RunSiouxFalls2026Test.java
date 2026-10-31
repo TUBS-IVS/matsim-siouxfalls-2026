@@ -24,7 +24,6 @@ import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.vsp.pt.fare.PtFareConfigGroup;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
-import org.matsim.core.controler.Controler;
 import org.matsim.core.events.EventsUtils;
 import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.scenario.ScenarioUtils;
@@ -62,11 +61,8 @@ class RunSiouxFalls2026Test {
 			"      constant: 0.0", ""));
 	}
 
-	/** The controler the runner would run, built from the config file and the arguments, without running it. */
-	private static Controler prepare(String... args) {
-		List<String> all = new ArrayList<>(List.of(args));
-		all.add("run");
-		return MATSimApplication.prepare(RunSiouxFalls2026.class, ConfigUtils.loadConfig(RunSiouxFalls2026.CONFIG), all.toArray(new String[0]));
+	private static Config config(String... args) {
+		return RunSiouxFalls2026Probe.config(args);
 	}
 
 	@Test
@@ -76,41 +72,101 @@ class RunSiouxFalls2026Test {
 		assertThat(usage).contains("--config", "--output", "--iterations", "--runId", "--yaml", "--config:", "--sample", "--plans", "run");
 	}
 
-	/** The command line of scripts/calibration/calibrate.py. */
+	/** The command line of scripts/calibration/calibrate.py (runner_command, calibration_arguments), with both forms of the plans. */
 	@Test
 	void theCalibrationCommandLineIsAccepted() {
-		Config config = prepare("--config", RunSiouxFalls2026.CONFIG, "--yaml", yaml.toString(), "--output", tmp.resolve("o").toString(),
-			"--runId", "007", "--iterations", "500", "--plans", noPersons.toString(), "--config:global.numberOfThreads=8",
-			"--config:qsim.numberOfThreads=1", "--config:swissRailRaptor.useCapacityConstraints=true").getConfig();
+		Path out = tmp.resolve("runs").resolve("007").toAbsolutePath();
+		List<String> command = List.of("run", "--config", RunSiouxFalls2026.CONFIG, "--yaml", yaml.toAbsolutePath().toString(),
+			"--output", out.toString(), "--runId", "007", "--iterations", "500", "--config:global.numberOfThreads=8",
+			"--config:qsim.numberOfThreads=1", "--config:swissRailRaptor.useCapacityConstraints=true");
+		List<String> withPlans = new ArrayList<>(command);
+		withPlans.addAll(List.of("--plans", noPersons.toString()));
+		List<String> withOverride = new ArrayList<>(command);
+		withOverride.add("--config:plans.inputPlansFile=" + noPersons.toAbsolutePath());
 
-		assertThat(config.scoring().getModes().get("car").getConstant()).isEqualTo(-0.19211930109292855);
-		assertThat(config.scoring().getModes().get("pt").getConstant()).isEqualTo(-0.04074454530231969);
-		assertThat(config.scoring().getModes().get("walk").getConstant()).isEqualTo(0.0);
-		assertThat(config.global().getNumberOfThreads()).isEqualTo(8);
-		assertThat(config.qsim().getNumberOfThreads()).isEqualTo(1);
-		assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isTrue();
-		assertThat(config.getModules().get(PtFareConfigGroup.MODULE_NAME)).isInstanceOf(PtFareConfigGroup.class);
-		assertThat(Path.of(config.plans().getInputFile())).isAbsolute().isEqualTo(noPersons.toAbsolutePath());
+		for (List<String> line : List.of(withPlans, withOverride)) {
+			Config config = config(line.toArray(new String[0]));
+
+			assertThat(config.scoring().getModes().get("car").getConstant()).as(line.toString()).isEqualTo(-0.19211930109292855);
+			assertThat(config.scoring().getModes().get("pt").getConstant()).isEqualTo(-0.04074454530231969);
+			assertThat(config.scoring().getModes().get("walk").getConstant()).isEqualTo(0.0);
+			assertThat(config.controller().getOutputDirectory()).isEqualTo(out.toString());
+			assertThat(config.controller().getRunId()).isEqualTo("007");
+			assertThat(config.controller().getLastIteration()).isEqualTo(500);
+			assertThat(config.global().getNumberOfThreads()).isEqualTo(8);
+			assertThat(config.qsim().getNumberOfThreads()).isEqualTo(1);
+			assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isTrue();
+			assertThat(config.getModules().get(PtFareConfigGroup.MODULE_NAME)).isInstanceOf(PtFareConfigGroup.class);
+			assertThat(Path.of(config.plans().getInputFile())).isAbsolute().isEqualTo(noPersons.toAbsolutePath());
+		}
 	}
 
 	@Test
 	void aPlansOverrideWinsOverThePlansOption() {
 		Path other = noPersons.getParent().resolve("other.xml");
-		Config config = prepare("--plans", other.toString(), "--config:plans.inputPlansFile=" + noPersons).getConfig();
+		Config config = config("run", "--plans", other.toString(), "--config:plans.inputPlansFile=" + noPersons);
 
 		assertThat(config.plans().getInputFile()).isEqualTo(noPersons.toString());
 	}
 
 	@Test
+	void anOverrideThatAnOptionWouldShadowIsRejected() {
+		assertThatThrownBy(() -> config("run", "--iterations", "5", "--config:controller.lastIteration=7"))
+			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("--iterations");
+		assertThatThrownBy(() -> config("run", "--output", "o", "--config:controler.outputDirectory=p"))
+			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("--output");
+		assertThatThrownBy(() -> config("run", "--runId", "a", "--config:controller.runId", "b"))
+			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("--runId");
+		// without the option, the override is the value
+		assertThat(config("run", "--config:controller.lastIteration=7").controller().getLastIteration()).isEqualTo(7);
+	}
+
+	@Test
+	void anUnknownArgumentIsRejected() {
+		assertThatThrownBy(() -> config("run", "--bogus"))
+			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Unknown argument --bogus");
+	}
+
+	@Test
+	void aYamlWithAnUnknownKeyIsRejected() throws IOException {
+		Path module = tmp.resolve("unknown-module.yaml");
+		Files.writeString(module, String.join("\n", "scorring:", "  scoringParameters:", "  - modeParams:", "    - mode: car", "      constant: -0.2", ""));
+		Path param = tmp.resolve("unknown-param.yaml");
+		Files.writeString(param, String.join("\n", "scoring:", "  scoringParameters:", "  - modeParams:", "    - mode: car", "      konstant: -0.2", ""));
+
+		assertThatThrownBy(() -> config("run", "--yaml", module.toString())).hasMessageContaining("scorring");
+		assertThatThrownBy(() -> config("run", "--yaml", param.toString())).hasMessageContaining("konstant");
+	}
+
+	/** A failure is a non-zero exit code: main exits with the code picocli returns for the command line. */
+	@Test
+	void aFailureGivesANonZeroExitCode() {
+		assertThat(exitCode("--sample", "5")).isNotZero();
+		assertThat(exitCode("--sample", "abc")).isNotZero();
+		assertThat(exitCode("--bogus")).isNotZero();
+		assertThat(exitCode("--iterations", "5", "--config:controller.lastIteration=7")).isNotZero();
+		assertThatThrownBy(() -> MATSimApplication.execute(RunSiouxFalls2026Probe.class, "run", "--bogus"))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	private static int exitCode(String... args) {
+		List<String> all = new ArrayList<>(List.of(args));
+		all.add("run");
+		CommandLine cli = new CommandLine(new RunSiouxFalls2026Probe());
+		cli.setErr(new java.io.PrintWriter(java.io.Writer.nullWriter()));
+		return cli.execute(all.toArray(new String[0]));
+	}
+
+	@Test
 	void aSampleSetsTheFactorsScalesTheBusesAndSwitchesCapacityLearningOff() {
-		Controler controler = prepare("--plans", noPersons.toString(), "--sample", "0.1");
-		Config config = controler.getConfig();
+		Scenario sampled = RunSiouxFalls2026Probe.scenario(noPersons.toString(), "run", "--sample", "0.1");
+		Config config = sampled.getConfig();
 		Scenario plain = ScenarioUtils.loadScenario(withoutPersons(ConfigUtils.loadConfig(RunSiouxFalls2026.CONFIG)));
 
 		assertThat(config.qsim().getFlowCapFactor()).isEqualTo(0.1);
 		assertThat(config.qsim().getStorageCapFactor()).isEqualTo(0.1);
 		assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isFalse();
-		VehicleType bus = controler.getScenario().getTransitVehicles().getVehicleTypes().get(Id.create(BUS, VehicleType.class));
+		VehicleType bus = sampled.getTransitVehicles().getVehicleTypes().get(Id.create(BUS, VehicleType.class));
 		VehicleType full = plain.getTransitVehicles().getVehicleTypes().get(Id.create(BUS, VehicleType.class));
 		assertThat(bus.getCapacity().getSeats()).isEqualTo((int) Math.round(full.getCapacity().getSeats() * 0.1)).isEqualTo(4);
 		assertThat(bus.getCapacity().getStandingRoom()).isEqualTo((int) Math.round(full.getCapacity().getStandingRoom() * 0.1)).isEqualTo(5);
@@ -118,8 +174,7 @@ class RunSiouxFalls2026Test {
 
 	@Test
 	void anExplicitCapacityLearningOverrideStays() {
-		Config config = prepare("--plans", noPersons.toString(), "--sample", "0.1", "--config:swissRailRaptor.useCapacityConstraints=true")
-			.getConfig();
+		Config config = config("run", "--sample", "0.1", "--config:swissRailRaptor.useCapacityConstraints=true");
 
 		assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isTrue();
 	}
@@ -127,7 +182,7 @@ class RunSiouxFalls2026Test {
 	@Test
 	void aSampleOutOfRangeIsRejected() {
 		for (String bad : List.of("0", "0.0005", "1.5", "-1", "NaN")) {
-			assertThatThrownBy(() -> prepare("--plans", noPersons.toString(), "--sample", bad))
+			assertThatThrownBy(() -> config("run", "--sample", bad))
 				.as("--sample %s", bad).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("--sample");
 		}
 	}

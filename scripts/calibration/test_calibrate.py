@@ -357,7 +357,8 @@ def test_a_jdk25_in_java_home_is_put_first_on_the_path(monkeypatch):
     monkeypatch.setenv("JAVA_HOME", "C:/jdks/jdk-25.0.4")
     monkeypatch.setenv("PATH", "C:/other")
     use_jdk25()
-    assert os.environ["PATH"].split(os.pathsep)[0] == str(Path("C:/jdks/jdk-25.0.4") / "bin")
+    # the whole PATH, not split(os.pathsep): on Linux the separator ":" also occurs in the drive letter
+    assert os.environ["PATH"] == str(Path("C:/jdks/jdk-25.0.4") / "bin") + os.pathsep + "C:/other"
     assert os.environ["JAVA_HOME"] == "C:/jdks/jdk-25.0.4"
 
 

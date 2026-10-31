@@ -26,4 +26,6 @@ scripts are the same on `main`, `016e25b2be1c48ddd80eea933aff2caf88d5ad2f`). The
   from the config (module `ptFare`), as it came from the cable car module before.
 - Comments that named design documents of other repositories were removed.
 - Tests: the jar names, config paths and the expected command follow these changes.
+- `test_a_jdk25_in_java_home_is_put_first_on_the_path` compares the whole PATH instead of splitting it at
+  `os.pathsep`, which failed on Linux (`:` is also in the test's drive letter).
 - Not changed: the stop rule, the drift estimate, the damping, the progress plot and the study files.

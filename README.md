@@ -54,7 +54,12 @@ From an IDE, run the main class `org.matsim.run.RunSiouxFalls2026` with the same
 
 Order: config file, then `--plans` and `--sample`, then `--yaml`, then `--config:`, then `--iterations`,
 `--output`, `--runId`. Paths in `--config:` values are relative to the config file, the others to the working
-directory.
+directory. The word `run` may be left out.
+
+Nothing is silently ignored: the run stops with an error (non-zero exit code) on an unknown argument, on a
+`--yaml` key that MATSim does not know, and on a `--config:controller.lastIteration`, `outputDirectory` or `runId`
+together with `--iterations`, `--output` or `--runId` (the option would win; give only one). The log lists the mode
+constants the run uses (`Mode constants of the run`).
 
 ### The pt fare
 
