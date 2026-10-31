@@ -81,8 +81,8 @@
 		<parameterset type="modeParams">
 			<param name="mode" value="car"/>
 			<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-			<!-- start value of the calibration; 2014 scenario: -0.562 -->
-			<param name="constant" value="-0.246"/>
+			<!-- calibrated 2026-10-31 (docs/CALIBRATION-RESULTS.md, study base-case1 run 004, stationarity run passed); start value -0.246; 2014 scenario: -0.562 -->
+			<param name="constant" value="-0.22240436289719825"/>
 			<!-- 0.15 USD per km -->
 			<param name="monetaryDistanceRate" value="-0.00015"/>
 		</parameterset>
@@ -91,8 +91,8 @@
 			<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 			<!-- the pt price is the fare of module ptFare below, not a distance rate -->
 			<param name="monetaryDistanceRate" value="0.0"/>
-			<!-- start value of the calibration; 2014 scenario: -0.124 -->
-			<param name="constant" value="0.052"/>
+			<!-- calibrated 2026-10-31 (docs/CALIBRATION-RESULTS.md); start value 0.052; 2014 scenario: -0.124 -->
+			<param name="constant" value="0.05097606377624597"/>
 		</parameterset>
 		<parameterset type="modeParams">
 			<param name="mode" value="walk"/>
