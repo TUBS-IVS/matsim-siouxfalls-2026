@@ -1,0 +1,11 @@
+target/
+output/
+.idea/
+*.iml
+.vscode/
+__pycache__/
+.pytest_cache/
+
+# calibration studies and the Python environment of scripts/calibration
+/calibration/
+/.venv/

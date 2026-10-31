@@ -1,0 +1,103 @@
+# Sioux Falls 2026: MATSim base scenario
+
+The Sioux Falls 2026 scenario is a MATSim scenario of Sioux Falls, South Dakota (USA). It is the enriched Sioux Falls
+scenario of Chakirov & Fourie (2014): 84 110 persons with home, work and secondary activities, the modes car, pt
+(buses on 10 transit routes) and walk. Here it runs on a road network from OpenStreetMap, with the VSP defaults of MATSim 2026.0 and
+the replanning of matsim-berlin v7.1.
+
+- Prices: car 0.15 USD per km; pt 1.50 USD per trip, whatever the number of transfers.
+- Calibration target: the modal split of Chakirov & Fourie (2014), Tab. 10, Case 1 (car 63.9 %, pt 26.4 %,
+  walk 9.7 %).
+- Where the inputs come from and what was changed: [`scenarios/siouxfalls-2026/PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md).
+
+## Calibration status
+
+The mode constants in `config.xml` (car -0.246, pt 0.052, walk 0) are **start values**. The calibration with the
+prices above is still running; the calibrated values follow.
+
+## Four projects
+
+| Repository | Content |
+|---|---|
+| `matsim-siouxfalls-2026` (this one) | The base scenario: inputs, config, runner, calibration. No extensions. |
+| `matsim-cablecar` | The MATSim cable car module and a grid example. |
+| `matsim-siouxfalls-cablecar` | A cable car in Sioux Falls: this base plus `matsim-cablecar`. |
+| `matsim-siouxfalls-ptopt` | Optimisation of the Sioux Falls pt network with feeders; it will build on this base. |
+
+## Run it
+
+You need JDK 25 (on Windows, `. .\scripts\env.ps1` selects it for the current PowerShell session).
+
+    ./mvnw -B -Prunner -DskipTests package
+    java -Xmx8g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/run1 --iterations 500
+
+A quick test run (5 % of the persons, 2 iterations, under a minute):
+
+    java -Xmx6g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/test --iterations 1 --sample 0.05
+
+From an IDE, run the main class `org.matsim.run.RunSiouxFalls2026` with the same arguments.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `run` | Run the scenario (the other commands: `help`, `gui`). |
+| `--config <file>` | MATSim config. Default `scenarios/siouxfalls-2026/config.xml`. |
+| `--output <dir>` | Output directory. An existing one is replaced (`controller.overwriteFiles` in the config). |
+| `--iterations <n>` | Last iteration. Default: the config (500). |
+| `--runId <id>` | Run id, the prefix of the output files. |
+| `--yaml <file>` | Config values in yaml, applied after the config file, e.g. the mode constants of a calibration run (`scoring: scoringParameters: - modeParams: - mode: car constant: -0.2`). |
+| `--config:<module>.<param>=<value>` | Set one config value, applied after `--yaml`. Example: `--config:global.numberOfThreads=8`. |
+| `--sample <f>` | Run a sample f in [0.001, 1] of the persons. Each person is kept by a draw keyed on `global.randomSeed` and its id, so the same persons are kept in every run. Sets the flow and storage capacity factors to f, scales seats and standing room of the buses by f and, below 1, switches SwissRailRaptor's capacity learning off. |
+| `--plans <file>` | Input plans, e.g. the plans of an earlier run. A `--config:plans.inputPlansFile=` wins over it. |
+| `--help` | Print all options. |
+
+Order: config file, then `--plans` and `--sample`, then `--yaml`, then `--config:`, then `--iterations`,
+`--output`, `--runId`. Paths in `--config:` values are relative to the config file, the others to the working
+directory.
+
+### The pt fare
+
+The fare comes from the MATSim contrib vsp (`PtFareModule`, config module `ptFare`): one distance class with
+slope 0 and intercept 1.50 USD, so every pt trip costs 1.50 USD, charged once when the trip ends, as a
+`PersonMoneyEvent` with the purpose `pt fare`. There is no daily cap (`applyUpperBound` false).
+
+To check a run, count the fare events against the pt trips:
+
+    python scripts/check_pt_fare.py output/test
+
+It prints the pt trips (`output_trips.csv.gz`, `main_mode` pt), the number and sum of the `pt fare` money events
+(`output_events.xml.gz`) and the ratios. A run should show 1.0 fare events and -1.50 USD per pt trip. The same
+script reads the output of a run with the older fare of the cable car module (same purpose), so the two can be
+compared. Note that the cable car module charged at the first boarding and the vsp module charges at the end of the
+trip: a trip still running at the end of the simulation paid before and does not pay now.
+
+## Calibrate it
+
+[`scripts/calibration/`](scripts/calibration/README.md) calibrates the mode constants of car and pt with
+matsim-tools and Optuna.
+
+## Use it in another project
+
+Planned, from the first release on:
+
+- Include this repository as a **git submodule pinned to a release tag**, and point your config to
+  `scenarios/siouxfalls-2026/` (or copy the config and keep the input paths).
+- The **equilibrium plans** of the calibrated base run will be a **release asset**, to start other runs from
+  (`--plans`).
+
+## Tests
+
+    ./mvnw -B verify                                   # Java tests, among them a 1 % run of one iteration
+    python -m pytest scripts -q                        # calibration and fare check scripts
+
+CI runs both and a 2-iteration run of a 5 % sample that must have pt trips and `pt fare` money events.
+
+## License
+
+GPL-2.0-or-later, see [`LICENSE`](LICENSE).
+
+## Reference
+
+Chakirov, A. and Fourie, P. J. (2014). Enriched Sioux Falls Scenario with Dynamic and Disaggregate Demand.
+Working paper, Future Cities Laboratory, Singapore-ETH Centre.

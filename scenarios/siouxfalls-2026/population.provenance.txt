@@ -1,0 +1,9 @@
+generator=de.tubs.ptopt.osm.BuildSiouxFallsOsmPopulation
+input=scenarios/siouxfalls-2014/Siouxfalls_population.xml.gz
+input_sha256=172aa3bcacd67006078bd814038d3c517031801b1e2c1104b0f0945668f8c617
+rule=every person gets subpopulation=person; plans and other attributes unchanged
+persons=84110
+subpopulation=person
+plans_fingerprint_sha256=dd055d681d3639fb619984dd8b2f396f237ca6563d0604ce51bed8661547277b
+output=scenarios/siouxfalls-osm/population.xml.gz
+output_sha256=a457578792eb93ea0590d9ceb30df9e253104c8d0e71e5db9efb8dcbddae13bd

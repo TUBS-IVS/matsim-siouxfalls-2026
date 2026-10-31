@@ -1,0 +1,11 @@
+generator=de.tubs.ptopt.osm.BuildSiouxFallsOsmVehicles
+source=VehicleUtils.createDefaultVehicleType() of MATSim 2026.0, under the id of its network mode
+type_car_seats=4
+type_car_standing_room=0
+type_car_length_meters=7.5
+type_car_width_meters=1.0
+type_car_maximum_velocity_meters_per_second=Infinity
+type_car_pcu_equivalents=1.0
+type_car_flow_efficiency_factor=1.0
+type_car_network_mode=car
+vehicles_listed=0

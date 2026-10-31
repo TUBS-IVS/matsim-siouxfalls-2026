@@ -1,0 +1,187 @@
+/* *********************************************************************** *
+ * project: org.matsim.*
+ *                                                                         *
+ * *********************************************************************** *
+ *                                                                         *
+ * copyright       : (C) 2026 by the members listed in the COPYING,        *
+ *                   LICENSE and WARRANTY file.                            *
+ * email           : info at matsim dot org                                *
+ *                                                                         *
+ * *********************************************************************** *
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *   See also COPYING, LICENSE and WARRANTY file                           *
+ *                                                                         *
+ * *********************************************************************** */
+
+package org.matsim.run;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import ch.sbb.matsim.config.SwissRailRaptorConfigGroup;
+import org.apache.commons.rng.simple.RandomSource;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.matsim.api.core.v01.Id;
+import org.matsim.api.core.v01.Scenario;
+import org.matsim.api.core.v01.population.Person;
+import org.matsim.api.core.v01.population.Population;
+import org.matsim.application.MATSimApplication;
+import org.matsim.contrib.vsp.pt.fare.PtFareConfigGroup;
+import org.matsim.contrib.vsp.pt.fare.PtFareModule;
+import org.matsim.core.config.Config;
+import org.matsim.core.config.ConfigUtils;
+import org.matsim.core.controler.Controler;
+import org.matsim.vehicles.VehicleCapacity;
+import org.matsim.vehicles.VehicleType;
+import picocli.CommandLine;
+
+/**
+ * Runs the Sioux Falls 2026 base scenario of {@code scenarios/siouxfalls-2026}.
+ *
+ * <pre>
+ * java -jar matsim-siouxfalls-2026-*-runner.jar run --config scenarios/siouxfalls-2026/config.xml --output output/run1 --iterations 500
+ * </pre>
+ *
+ * {@link MATSimApplication} provides {@code run}, {@code --config}, {@code --output}, {@code --runId}, {@code --iterations},
+ * {@code --yaml} (a config update in yaml, e.g. the mode constants of a calibration run) and {@code --config:<module>.<param>=<value>}.
+ * This class adds {@code --sample} and {@code --plans} and installs the pt fare of the config ({@link PtFareModule}).
+ *
+ * <p>Order: config file, then {@code --plans} and {@code --sample} ({@link #prepareConfig}), then {@code --yaml}, then the
+ * {@code --config:} overrides, then {@code --iterations}, {@code --output} and {@code --runId}.
+ */
+@CommandLine.Command(header = ":: Sioux Falls 2026 ::", version = "2026.1",
+	description = {"", "The Sioux Falls 2026 base scenario. Use \"run\" to run it."})
+public class RunSiouxFalls2026 extends MATSimApplication {
+
+	/** The config of the scenario, relative to the repository root. */
+	public static final String CONFIG = "scenarios/siouxfalls-2026/config.xml";
+
+	/** The smallest sample size of {@code --sample}. */
+	public static final double MIN_SAMPLE = 0.001;
+
+	private static final Logger LOG = LogManager.getLogger(RunSiouxFalls2026.class);
+
+	@CommandLine.Option(names = "--sample", description = "Run a population sample f in [" + MIN_SAMPLE + ", 1]: keeps each person with a"
+		+ " keyed draw on global.randomSeed, sets the flow and storage capacity factors to f, scales seats and standing room of the"
+		+ " transit vehicle types by f (rounded, at least 1) and, below 1, switches swissRailRaptor.useCapacityConstraints off"
+		+ " (a --config: override is applied afterwards). Default: the whole population.")
+	private Double sample;
+
+	@CommandLine.Option(names = "--plans", description = "Input plans file, replaces plans.inputPlansFile. Relative to the working"
+		+ " directory. A --config:plans.inputPlansFile override wins over it.")
+	private Path plans;
+
+	public RunSiouxFalls2026() {
+		this(null);
+	}
+
+	/** For {@link MATSimApplication#prepare} and {@link MATSimApplication#execute} with a ready config. */
+	public RunSiouxFalls2026(Config config) {
+		super(config);
+		// the default of --config; picocli keeps it unless --config is given
+		this.configPath = CONFIG;
+	}
+
+	public static void main(String[] args) {
+		MATSimApplication.run(RunSiouxFalls2026.class, args);
+	}
+
+	@Override
+	protected Config prepareConfig(Config config) {
+		// typed groups: the ptFare module of the file becomes a PtFareConfigGroup; swissRailRaptor is registered so that a
+		// --config:swissRailRaptor.* override finds it although the file does not list it
+		ConfigUtils.addOrGetModule(config, PtFareConfigGroup.class);
+		SwissRailRaptorConfigGroup raptor = ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class);
+
+		if (plans != null) {
+			config.plans().setInputFile(plans.toAbsolutePath().toString());
+		}
+		if (sample != null) {
+			if (!isValidSample(sample)) {
+				throw new IllegalArgumentException("--sample must lie in [" + MIN_SAMPLE + ", 1], but is " + sample);
+			}
+			config.qsim().setFlowCapFactor(sample);
+			config.qsim().setStorageCapFactor(sample);
+			if (sample < 1 && raptor.isUseCapacityConstraints()) {
+				raptor.setUseCapacityConstraints(false);
+				LOG.info("Sample {}: swissRailRaptor.useCapacityConstraints set to false, capacity learning on scaled vehicles is not"
+					+ " supported (a --config: override of it is applied afterwards)", sample);
+			}
+		}
+		return config;
+	}
+
+	@Override
+	protected void prepareScenario(Scenario scenario) {
+		if (sample != null) {
+			keepSample(scenario.getPopulation(), sample, scenario.getConfig().global().getRandomSeed());
+			scaleVehicleTypes(scenario, sample);
+		}
+	}
+
+	@Override
+	protected void prepareControler(Controler controler) {
+		controler.addOverridingModule(new PtFareModule());
+	}
+
+	/** Whether f lies in [{@value #MIN_SAMPLE}, 1]; false for NaN. */
+	static boolean isValidSample(double f) {
+		return f >= MIN_SAMPLE && f <= 1;
+	}
+
+	/**
+	 * Keeps a person if a keyed uniform draw of the seed and the person id is below f, and removes the others. The draw does not
+	 * depend on the order of the population or on the other persons, so a sample keeps the same persons in every run with the same
+	 * seed. The kept share is f with the usual binomial spread.
+	 *
+	 * @return the number of persons kept
+	 */
+	static int keepSample(Population population, double f, long seed) {
+		List<Id<Person>> remove = new ArrayList<>();
+		for (Id<Person> id : population.getPersons().keySet()) {
+			if (uniform(seed, "sample|" + id) >= f) {
+				remove.add(id);
+			}
+		}
+		remove.forEach(population::removePerson);
+		LOG.info("Sample {}: kept {} persons, removed {}", f, population.getPersons().size(), remove.size());
+		return population.getPersons().size();
+	}
+
+	/**
+	 * The uniform number in [0, 1) of a key text: the FNV-1a 64-bit hash of its UTF-8 bytes, XOR the seed, seeds SplitMix64.
+	 * The same draw as the cable car contrib's keyed draws, so a sample here keeps the same persons as there.
+	 */
+	static double uniform(long seed, String text) {
+		long h = 0xcbf29ce484222325L;
+		for (byte b : text.getBytes(StandardCharsets.UTF_8)) {
+			h ^= (b & 0xffL);
+			h *= 0x100000001b3L;
+		}
+		return RandomSource.SPLIT_MIX_64.create(h ^ seed).nextDouble();
+	}
+
+	/** Multiplies seats and standing room of every transit vehicle type by f, rounded and at least 1 (a room of 0 stays 0). */
+	static void scaleVehicleTypes(Scenario scenario, double f) {
+		for (VehicleType type : scenario.getTransitVehicles().getVehicleTypes().values()) {
+			VehicleCapacity capacity = type.getCapacity();
+			int seats = scaled(capacity.getSeats(), f);
+			int standing = scaled(capacity.getStandingRoom(), f);
+			LOG.info("Sample {}: vehicle type {} seats {} -> {}, standing room {} -> {}", f, type.getId(), capacity.getSeats(), seats,
+				capacity.getStandingRoom(), standing);
+			capacity.setSeats(seats);
+			capacity.setStandingRoom(standing);
+		}
+	}
+
+	private static int scaled(int value, double f) {
+		return value == 0 ? 0 : Math.max(1, (int) Math.round(value * f));
+	}
+}

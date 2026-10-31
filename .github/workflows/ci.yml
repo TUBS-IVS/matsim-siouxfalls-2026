@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# MATSim loads DTDs from matsim.org first; when that site answers with an HTML page the parse fails.
+# The DTDs ship in the MATSim jar, so CI reads them from there.
+env:
+  JAVA_TOOL_OPTIONS: -Dmatsim.preferLocalDtds=true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: ./mvnw -B verify
+
+  # Two iterations of a 5 % sample: the run must have pt trips and "pt fare" money events.
+  siouxfalls-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: ./mvnw -B -Prunner -DskipTests package
+      - run: |
+          java -Xmx6g -jar target/matsim-siouxfalls-2026-*-runner.jar run --config scenarios/siouxfalls-2026/config.xml \
+            --output out --runId smoke --iterations 1 --sample 0.05 --config:controller.writeEventsInterval=1 2>&1 | tee smoke.log
+          grep -q "Sample 0.05: kept" smoke.log || { echo "the sample was not applied: no 'Sample 0.05: kept' line in the log" >&2; exit 1; }
+      - run: python scripts/check_pt_fare.py out --require
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: scripts/calibration/requirements.txt
+      - run: pip install -r scripts/calibration/requirements.txt
+      - run: python -m pytest scripts -q
