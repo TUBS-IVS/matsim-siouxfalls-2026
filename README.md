@@ -12,8 +12,9 @@ the replanning of matsim-berlin v7.1.
 
 ## Calibration status
 
-The mode constants in `config.xml` (car -0.246, pt 0.052, walk 0) are **start values**. The calibration with the
-prices above is still running; the calibrated values follow.
+The scenario is **calibrated** (2026-10-31): with the constants car -0.22240436289719825, pt 0.05097606377624597 and
+walk 0 in `config.xml`, the simulated modal split is car 64.3 %, pt 26.0 %, walk 9.8 %, each within 0.5 pp of the
+target. Method, runs, stability check and limits: [`docs/CALIBRATION-RESULTS.md`](docs/CALIBRATION-RESULTS.md).
 
 ## Four projects
 

@@ -53,8 +53,8 @@ class SiouxFallsInputsTest {
 
 		assertThat(scoring.getModes().get("car").getMonetaryDistanceRate()).isEqualTo(-0.00015);
 		assertThat(scoring.getModes().get("pt").getMonetaryDistanceRate()).isEqualTo(0.0);
-		assertThat(scoring.getModes().get("car").getConstant()).isEqualTo(-0.246);
-		assertThat(scoring.getModes().get("pt").getConstant()).isEqualTo(0.052);
+		assertThat(scoring.getModes().get("car").getConstant()).isEqualTo(-0.22240436289719825);
+		assertThat(scoring.getModes().get("pt").getConstant()).isEqualTo(0.05097606377624597);
 		assertThat(scoring.getModes().get("walk").getConstant()).isEqualTo(0.0);
 		assertThat(scoring.getMarginalUtilityOfMoney()).isEqualTo(0.062);
 

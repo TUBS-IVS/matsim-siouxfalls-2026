@@ -71,14 +71,26 @@ The calibrated mode constants of ptopt (study `sf26-d13-case1`, run 007, without
 | global `randomSeed` | not in the file (MATSim default 4711) | `4711` written explicitly, same behaviour; `--sample` keys its draw on it, so changing it changes the persons kept |
 | comments | named design documents and files of other repositories | rewritten without them |
 
-Everything else is unchanged: the mode constants -0.246 (car), 0.052 (pt), 0 (walk) are the start values of the
-recalibration with the new prices; the calibrated values follow. `qsim` flow and storage capacity factors 1.00 (100 %
+Everything else is unchanged except the mode constants, which are calibrated (next section). `qsim` flow and storage capacity factors 1.00 (100 %
 population), 1 QSim thread, time step 1 s.
 
 The two fares are charged at different moments: the cable car module charged at the first boarding of a pt trip, the
 vsp module charges when the person starts the activity after the trip. A pt trip that does not end before the end of
 the simulation therefore paid before and does not pay now. `scripts/check_pt_fare.py` compares the two in a run (see
 the README).
+
+### Calibrated mode constants (2026-10-31)
+
+| Setting | Start value | Calibrated |
+|---|---|---|
+| car `constant` | -0.246 | -0.22240436289719825 |
+| pt `constant` | 0.052 | 0.05097606377624597 |
+| walk `constant` | 0 | 0 (fixed) |
+
+From the study `base-case1` (matsim-cablecar, branch `feat/v2-phase1`, commit
+`2d04cb057fc3f0dbdd06b3e2bb39197df92391f5`, its run 004) with the cablecar pt fare module, confirmed by the
+stationarity run `base-case1-stationarity` in this repository with the vsp pt fare (config of commit `d5e5c90`).
+Details and numbers: [`docs/CALIBRATION-RESULTS.md`](../../docs/CALIBRATION-RESULTS.md).
 
 ## Verified counts
 

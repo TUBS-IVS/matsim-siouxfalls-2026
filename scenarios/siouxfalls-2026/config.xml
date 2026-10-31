@@ -3,8 +3,8 @@
 
 <!-- Sioux Falls 2026: the enriched Sioux Falls scenario of Chakirov & Fourie (2014) on an OpenStreetMap road network,
      with the VSP defaults of MATSim 2026.0 and the replanning protocol of matsim-berlin v7.1.
-     Prices: car 0.15 USD per km, pt 1.50 USD per trip (module ptFare). The mode constants are start values of the
-     calibration to the modal split of Chakirov & Fourie (2014), Tab. 10, Case 1; the calibrated values follow.
+     Prices: car 0.15 USD per km, pt 1.50 USD per trip (module ptFare). The mode constants are calibrated to the
+     modal split of Chakirov & Fourie (2014), Tab. 10, Case 1 (docs/CALIBRATION-RESULTS.md).
      Where the files come from and what was changed: PROVENANCE.md. Run it with org.matsim.run.RunSiouxFalls2026. -->
 
 <config>
