@@ -65,9 +65,13 @@ constants are rounded to 8 decimals; the full values are below.
 
 ![Mode shares and constants per run](img/calibration-progress.png)
 
-The data of the study (`study.json`, parameter files, `modestats.csv` per run, the figure above) is in the
-`matsim-cablecar` repository, directory `calibration/base-case1/` of the worktree `v2-phase1` (branch
-`feat/v2-phase1`); the console log is `output/calibration/base-case1.console.log` there.
+The data of the study is committed in `docs/calibration-data/`: for `base-case1` and `base-case1-stationarity`
+the study settings (`study.json`), the Optuna study (`<study>.db`), the parameters of every run (`params/run*.yaml`)
+and, per run, the mode shares of every iteration (`runs/<nnn>/<nnn>.modestats.csv`) and the innovation rates
+(`<nnn>.annealingRates.txt`), from which the shares, errors and drifts of the tables are computed; plus the console
+log of the calibration (`base-case1/base-case1.console.log`). The study itself ran in the `matsim-cablecar`
+repository (worktree `v2-phase1`, branch `feat/v2-phase1`, directory `calibration/base-case1/`); the paths in
+`study.json` point there. Plans, events and figures of the runs are not committed (gigabytes).
 
 ## Stationarity check
 

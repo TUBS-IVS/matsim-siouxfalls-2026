@@ -1,0 +1,76 @@
+Study base-case1: 500 iterations/run (innovation until 450), max. 15 runs, learning rate adaptive 0.5, threads 8/1
+Config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml
+Target {'car': 0.639, 'pt': 0.2642, 'walk': 0.0968} | initial ASCs {'car': -0.246, 'pt': 0.052, 'walk': 0.0} | warm start from C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\output\calibration\warm-start\000.output_plans.xml.gz
+Stop: all modes +-0.5 pp and drift <= 0.3 pp over 50 iterations before the innovation switch-off (annealed runs: drift of the selected plans, without the part the falling innovation rate causes)
+[I 2026-10-30 03:46:27,607] A new study created in RDB with name: base-case1
+[I 2026-10-30 08:44:40,238] Trial 0 finished with values: [0.02275936273927004, 0.014090334086315548, 0.008669028652954464] and parameters: {'asc-car': -0.246, 'asc-pt': 0.052, 'asc-walk': 0.0}.
+Running study with target:        share
+mode        
+car   0.6390
+pt    0.2642
+walk  0.0968
+No output plans for chaining runs found.
+Running cmd java -Xmx8g -jar C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\target\cablecar-1.1.0-SNAPSHOT-runner.jar run --no-cablecar --config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml --yaml C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\params\run0.yaml --output C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\000 --runId 000 --iterations 500 --config:global.numberOfThreads=8 --config:qsim.numberOfThreads=1 --config:swissRailRaptor.useCapacityConstraints=true --plans C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\output\calibration\warm-start\000.output_plans.xml.gz
+Obtained mode shares: main_mode
+car     0.616241
+pt      0.278290
+walk    0.105469
+Name: trip_number, dtype: float64
+[Run 000] shares car=0.6162 (target 0.6390)  pt=0.2783 (target 0.2642)  walk=0.1055 (target 0.0968) | ASC car=-0.2460  pt=+0.0520  walk=+0.0000 | Drift it400->450 car=+0.42pp pt=+0.09pp walk=-0.51pp | selected plans (annealing removed) car=-0.03pp pt=+0.14pp walk=-0.11pp
+  asc-car: step +0.1220, rate 0.500
+  asc-pt: step +0.0338, rate 0.500
+  asc-walk: step +0.0000, rate 0.500
+[I 2026-10-30 17:59:54,050] Trial 1 finished with values: [0.01897170372131729, 0.006888146474854362, 0.012083557246462956] and parameters: {'asc-car': -0.18498136475710142, 'asc-pt': 0.06890590220818799, 'asc-walk': 0.0}.
+Running cmd java -Xmx8g -jar C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\target\cablecar-1.1.0-SNAPSHOT-runner.jar run --no-cablecar --config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml --yaml C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\params\run1.yaml --output C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\001 --runId 001 --iterations 500 --config:global.numberOfThreads=8 --config:qsim.numberOfThreads=1 --config:swissRailRaptor.useCapacityConstraints=true --config:plans.inputPlansFile=C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\000\000.output_plans.xml.gz
+Obtained mode shares: main_mode
+car     0.657972
+pt      0.257312
+walk    0.084716
+Name: trip_number, dtype: float64
+[Run 001] shares car=0.6580 (target 0.6390)  pt=0.2573 (target 0.2642)  walk=0.0847 (target 0.0968) | ASC car=-0.1850  pt=+0.0689  walk=+0.0000 | Drift it400->450 car=+0.60pp pt=-0.04pp walk=-0.56pp | selected plans (annealing removed) car=+0.12pp pt=+0.04pp walk=-0.16pp
+  asc-car: step -0.1626, rate 0.250
+  asc-pt: step -0.1069, rate 0.250
+  asc-walk: step +0.0000, rate 0.500
+[I 2026-10-30 23:17:53,828] Trial 2 finished with values: [0.005798478183331346, 0.009230317441445701, 0.003431839258114383] and parameters: {'asc-car': -0.22563005343301984, 'asc-pt': 0.04217598291544594, 'asc-walk': 0.0}.
+Running cmd java -Xmx8g -jar C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\target\cablecar-1.1.0-SNAPSHOT-runner.jar run --no-cablecar --config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml --yaml C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\params\run2.yaml --output C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\002 --runId 002 --iterations 500 --config:global.numberOfThreads=8 --config:qsim.numberOfThreads=1 --config:swissRailRaptor.useCapacityConstraints=true --config:plans.inputPlansFile=C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\001\001.output_plans.xml.gz
+Obtained mode shares: main_mode
+car     0.644798
+pt      0.254970
+walk    0.100232
+Name: trip_number, dtype: float64
+[Run 002] shares car=0.6448 (target 0.6390)  pt=0.2550 (target 0.2642)  walk=0.1002 (target 0.0968) | ASC car=-0.2256  pt=+0.0422  walk=+0.0000 | Drift it400->450 car=+0.46pp pt=-0.01pp walk=-0.45pp | selected plans (annealing removed) car=-0.02pp pt=+0.06pp walk=-0.03pp
+  asc-car: step +0.0258, rate 0.125
+  asc-pt: step +0.0704, rate 0.125
+  asc-walk: step +0.0000, rate 0.500
+
+=== 2026-10-31T07:09:14 resumed: run 3 was killed at iteration 351/500 (02:49) with the Claude session that held its shell; trial 3 marked FAIL, its ASCs rerun as the next trial; started detached via WMI ===
+Study base-case1: 500 iterations/run (innovation until 450), max. 15 runs, learning rate adaptive 0.5, threads 8/1
+Config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml
+Target {'car': 0.639, 'pt': 0.2642, 'walk': 0.0968} | initial ASCs {'car': -0.246, 'pt': 0.052, 'walk': 0.0} | warm start from C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\output\calibration\warm-start\000.output_plans.xml.gz
+Stop: all modes +-0.5 pp and drift <= 0.3 pp over 50 iterations before the innovation switch-off (annealed runs: drift of the selected plans, without the part the falling innovation rate causes)
+[I 2026-10-31 07:09:17,249] Using an existing study with `study_name='base-case1'` instead of creating a new one.
+Running study with target:        share
+mode        
+car   0.6390
+pt    0.2642
+walk  0.0968
+Resuming base-case1: 3 completed runs, 12 of at most 15 remain
+  asc-car: step +0.0258, rate 0.125
+  asc-pt: step +0.0704, rate 0.125
+  asc-walk: step +0.0000, rate 0.500
+Running cmd java -Xmx8g -jar C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\target\cablecar-1.1.0-SNAPSHOT-runner.jar run --no-cablecar --config C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\scenarios\siouxfalls\config.xml --yaml C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\params\run4.yaml --output C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\004 --runId 004 --iterations 500 --config:global.numberOfThreads=8 --config:qsim.numberOfThreads=1 --config:swissRailRaptor.useCapacityConstraints=true --config:plans.inputPlansFile=C:\Users\bienzeisler\Documents\GitHub\matsim-cablecar\.claude\worktrees\v2-phase1\calibration\base-case1\runs\002\002.output_plans.xml.gz
+Obtained mode shares: main_mode
+car     0.642480
+pt      0.260034
+walk    0.097485
+Name: trip_number, dtype: float64
+[I 2026-10-31 13:50:09,524] Trial 4 finished with values: [0.003480085602187599, 0.004165521341100931, 0.0006854357389133314] and parameters: {'asc-car': -0.22240436289719825, 'asc-pt': 0.05097606377624597, 'asc-walk': 0.0}.
+[Run 004] shares car=0.6425 (target 0.6390)  pt=0.2600 (target 0.2642)  walk=0.0975 (target 0.0968) | ASC car=-0.2224  pt=+0.0510  walk=+0.0000 | Drift it400->450 car=+0.54pp pt=+0.00pp walk=-0.54pp | selected plans (annealing removed) car=+0.09pp pt=+0.06pp walk=-0.15pp
+All modes within +-0.5 pp and settled -- calibration finished.
+
+History:
+   trial                      start               duration   car_mae  car_share    pt_mae  pt_share  walk_mae  walk_share  asc-car_rate  asc-car_step  asc-pt_rate  asc-pt_step  asc-walk_rate  asc-walk_step
+0      0 2026-10-30 03:46:27.631587 0 days 04:58:12.598173  0.022759   0.616241  0.014090  0.278290  0.008669    0.105469           NaN           NaN          NaN          NaN            NaN            NaN
+1      1 2026-10-30 08:44:41.143426 0 days 09:15:12.895742  0.018972   0.657972  0.006888  0.257312  0.012084    0.084716         0.500      0.122037        0.500     0.033812            0.5            0.0
+2      2 2026-10-30 17:59:54.481811 0 days 05:17:59.333605  0.005798   0.644798  0.009230  0.254970  0.003432    0.100232         0.250     -0.162595        0.250    -0.106920            0.5            0.0
+3      3 2026-10-31 07:09:17.274813 0 days 06:40:52.237787  0.003480   0.642480  0.004166  0.260034  0.000685    0.097485         0.125      0.025806        0.125     0.070401            0.5            0.0
