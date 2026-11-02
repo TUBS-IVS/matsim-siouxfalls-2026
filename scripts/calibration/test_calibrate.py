@@ -356,6 +356,7 @@ FAKE_JAR = Path("target/matsim-siouxfalls-2026-9.9-runner.jar")
 def test_a_jdk25_in_java_home_is_put_first_on_the_path(monkeypatch):
     monkeypatch.setenv("JAVA_HOME", "C:/jdks/jdk-25.0.4")
     monkeypatch.setenv("PATH", "C:/other")
+    monkeypatch.setattr(calibrate, "java_major", lambda home: 25)
     use_jdk25()
     # the whole PATH, not split(os.pathsep): on Linux the separator ":" also occurs in the drive letter
     assert os.environ["PATH"] == str(Path("C:/jdks/jdk-25.0.4") / "bin") + os.pathsep + "C:/other"
@@ -365,10 +366,39 @@ def test_a_jdk25_in_java_home_is_put_first_on_the_path(monkeypatch):
 def test_another_java_home_is_replaced_by_the_installed_jdk25(monkeypatch):
     monkeypatch.setenv("JAVA_HOME", "C:/jdks/jdk-21")
     monkeypatch.setenv("PATH", "C:/other")
-    monkeypatch.setattr(calibrate.glob, "glob", lambda pattern: ["C:/a/jdk-25.0.1", "C:/a/jdk-25.0.4"])
+    monkeypatch.setattr(calibrate.glob, "glob",
+                        lambda pattern: ["C:/a/jdk-25.0.1", "C:/a/jdk-25.0.4"] if "Adoptium" in pattern else [])
+    monkeypatch.setattr(calibrate, "java_major", lambda home: 21 if "jdk-21" in home else 25)
     use_jdk25()
     assert os.environ["JAVA_HOME"] == "C:/a/jdk-25.0.4"
     assert os.environ["PATH"].startswith(str(Path("C:/a/jdk-25.0.4") / "bin"))
+
+
+def test_a_jdk25_is_recognised_by_its_version_not_by_its_directory_name(monkeypatch):
+    # Temurin 25 on Linux has no "jdk-25" in its path; it must be kept, not replaced or refused (Claude review
+    # finding on PR #1)
+    monkeypatch.setenv("JAVA_HOME", "/usr/lib/jvm/temurin-25-jdk-amd64")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    monkeypatch.setattr(calibrate, "java_major", lambda home: 25 if home == "/usr/lib/jvm/temurin-25-jdk-amd64" else None)
+    use_jdk25()
+    assert os.environ["JAVA_HOME"] == "/usr/lib/jvm/temurin-25-jdk-amd64"
+    # ... and a JAVA_HOME named jdk-25 whose java is not 25 is not trusted
+    monkeypatch.setenv("JAVA_HOME", "/opt/jdk-25-broken")
+    monkeypatch.setattr(calibrate.glob, "glob", lambda pattern: [])
+    with pytest.raises(SystemExit, match="JDK 25 not found"):
+        use_jdk25()
+
+
+def test_java_major_reads_the_version_line(monkeypatch):
+    class Result:
+        stdout = ""
+        stderr = 'openjdk version "25.0.1" 2025-10-21 LTS\nOpenJDK Runtime Environment Temurin-25.0.1+8\n'
+    monkeypatch.setattr(calibrate.subprocess, "run", lambda *a, **k: Result())
+    assert calibrate.java_major("/any") == 25
+    Result.stderr = 'java version "21.0.4" 2024-07-16 LTS\n'
+    assert calibrate.java_major("/any") == 21
+    monkeypatch.setattr(calibrate.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError("no java")))
+    assert calibrate.java_major("/nowhere") is None
 
 
 def test_the_runner_jar_is_found_whatever_its_version(tmp_path):

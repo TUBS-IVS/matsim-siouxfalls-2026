@@ -40,6 +40,8 @@ import glob
 import json
 import math
 import os
+import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -81,19 +83,40 @@ INNOVATION_FRACTION = 0.9
 STUDY_METADATA = "study.json"
 
 
+# Where a JDK 25 is looked for when JAVA_HOME is not one: Temurin on Windows (winget), the usual Linux and macOS homes
+JDK25_CANDIDATES = (r"C:\Program Files\Eclipse Adoptium\jdk-25*", "/usr/lib/jvm/*25*",
+                    "/Library/Java/JavaVirtualMachines/*25*/Contents/Home")
+
+
+def java_major(home: str) -> int | None:
+    """The major version of the java in ``home``/bin (``java -version`` prints it to stderr), or None when there is
+    no java there or its output has no version."""
+    java = Path(home) / "bin" / ("java.exe" if os.name == "nt" else "java")
+    try:
+        result = subprocess.run([str(java), "-version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    match = re.search(r'version "(\d+)', result.stderr + result.stdout)
+    return int(match.group(1)) if match else None
+
+
 def use_jdk25() -> None:
     """The subprocesses invoke 'java'; system-wide, Java 21 may be the default.
 
-    Same logic as scripts/env.ps1: only for this process, nothing persistent. A JAVA_HOME that already
-    names a JDK 25 is kept, but its bin directory is put first on the PATH in any case, because the
-    command calls a bare 'java'.
+    Same logic as scripts/env.ps1: only for this process, nothing persistent. A JAVA_HOME whose java reports major
+    version 25 is kept, whatever its directory name (Temurin on Linux is e.g. /usr/lib/jvm/temurin-25-jdk-amd64);
+    otherwise the newest JDK 25 of JDK25_CANDIDATES is used. Its bin directory is put first on the PATH in any case,
+    because the command calls a bare 'java'.
     """
     home = os.environ.get("JAVA_HOME", "")
-    if "jdk-25" not in home:
-        candidates = sorted(glob.glob(r"C:\Program Files\Eclipse Adoptium\jdk-25*"), reverse=True)
-        if not candidates:
-            raise SystemExit("JDK 25 not found (winget install --id EclipseAdoptium.Temurin.25.JDK)")
-        home = candidates[0]
+    if not home or java_major(home) != 25:
+        candidates = [c for pattern in JDK25_CANDIDATES for c in sorted(glob.glob(pattern), reverse=True)]
+        found = [c for c in candidates if java_major(c) == 25]
+        if not found:
+            raise SystemExit(f"JDK 25 not found: JAVA_HOME ({home or 'unset'}) is not a JDK 25 and none of "
+                             f"{', '.join(JDK25_CANDIDATES)} holds one (Windows: winget install --id "
+                             "EclipseAdoptium.Temurin.25.JDK)")
+        home = found[0]
         os.environ["JAVA_HOME"] = home
     os.environ["PATH"] = str(Path(home) / "bin") + os.pathsep + os.environ.get("PATH", "")
 
