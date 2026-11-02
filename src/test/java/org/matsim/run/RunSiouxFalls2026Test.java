@@ -181,11 +181,22 @@ class RunSiouxFalls2026Test {
 
 		assertThat(config.qsim().getFlowCapFactor()).isEqualTo(0.1);
 		assertThat(config.qsim().getStorageCapFactor()).isEqualTo(0.1);
+		// the shipped config has capacity learning on (the calibration setting), so this checks that the sample
+		// switches it off, not a default that was never on (Claude review finding on PR #1)
+		assertThat(ConfigUtils.addOrGetModule(plain.getConfig(), SwissRailRaptorConfigGroup.class).isUseCapacityConstraints())
+			.as("capacity learning in the shipped config").isTrue();
 		assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isFalse();
 		VehicleType bus = sampled.getTransitVehicles().getVehicleTypes().get(Id.create(BUS, VehicleType.class));
 		VehicleType full = plain.getTransitVehicles().getVehicleTypes().get(Id.create(BUS, VehicleType.class));
 		assertThat(bus.getCapacity().getSeats()).isEqualTo((int) Math.round(full.getCapacity().getSeats() * 0.1)).isEqualTo(4);
 		assertThat(bus.getCapacity().getStandingRoom()).isEqualTo((int) Math.round(full.getCapacity().getStandingRoom() * 0.1)).isEqualTo(5);
+	}
+
+	@Test
+	void theFullScenarioRunsWithCapacityLearningLikeTheCalibration() {
+		Config config = config("run");
+
+		assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isTrue();
 	}
 
 	@Test

@@ -215,6 +215,14 @@
 		<param name="routingAlgorithmType" value="SwissRailRaptor" />
 	</module>
 
+	<!-- Capacity learning of SwissRailRaptor: the router learns from earlier iterations which buses run full and
+	     routes around them. Every calibration and stationarity run had it on (scripts/calibration/calibrate.py,
+	     BASE_PARAMETERS), so the calibrated mode constants hold only with it on. RunSiouxFalls2026 switches it off
+	     for a sample below 1, whose scaled buses would teach the router wrong loads. -->
+	<module name="swissRailRaptor">
+		<param name="useCapacityConstraints" value="true" />
+	</module>
+
 	<!-- The pt fare: 1.50 USD per pt trip, whatever its length and number of transfers (MATSim contrib vsp,
 	     org.matsim.contrib.vsp.pt.fare.PtFareModule, installed by RunSiouxFalls2026). The fare is charged once per trip,
 	     when the person starts the activity after the trip, as a PersonMoneyEvent with the purpose "pt fare".

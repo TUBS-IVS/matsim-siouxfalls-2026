@@ -18,6 +18,7 @@ constants were adjusted.
 | Prices | car 0.15 USD per km (`monetaryDistanceRate` -0.00015 per m); pt 1.50 USD per trip, whatever the transfers |
 | Marginal utility of money | 0.062 per USD |
 | Travel-time utility | 0 for all modes (VSP convention) |
+| pt routing | SwissRailRaptor with capacity learning (`swissRailRaptor.useCapacityConstraints` true, in `config.xml`; every run of the study had it on) |
 | Population and run | 84 110 persons (100 %), 500 iterations per run, replanning of matsim-berlin v7.1, innovation switched off at iteration 450 |
 
 The 2014 scenario had other prices and other constants; the values here are a new calibration, not a reproduction.
