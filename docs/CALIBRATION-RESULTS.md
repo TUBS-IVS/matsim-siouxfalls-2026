@@ -2,7 +2,8 @@
 
 Calibrated on 2026-10-31. Short version: the two mode constants in `scenarios/siouxfalls-2026/config.xml` were tuned
 until the simulated modal split matches the published one of the Sioux Falls scenario to within half a percentage
-point. A last run in this repository, with the final constants, confirmed that the result is stable.
+point. A repeat run in this repository, with the final constants and the same protocol, ended at the same
+shares (within 0.04 pp).
 
 ## What was calibrated, and why
 
@@ -30,6 +31,16 @@ compared with the target and the two constants are updated (Optuna, adaptive lea
 reduced when a step overshoots). The next run starts from the plans of the previous one (warm start). The tool is
 `scripts/calibration/` (matsim-tools and Optuna). The study ran in the `matsim-cablecar` repository with the same
 inputs (see "The fare switch and its check").
+
+**Plans of run 000.** Run 000 did not start from `population.xml.gz` but, with `--warm-start`, from the final plans
+of an earlier equilibrium on the same persons and network: the stationarity run of the ptopt calibration
+(TUBS-IVS/matsim-siouxfalls-ptopt, study `sf26-d13-stationarity`, run 000, commit `714a57c`; constants car
+-0.19211930 and pt -0.04074455, car 0.40 USD per km, no pt fare). File `000.output_plans.xml.gz`, 72 933 178
+bytes, SHA-256 `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`. That is why iteration 0 of run
+000 already shows car 63.82 / pt 26.60 / walk 9.58 % (the end point of that run) and not the shares of the initial
+population. The file is not committed (73 MB); it is to be published with the equilibrium plans of this scenario as
+a release asset. Without it, a rerun of the study (`scripts/calibration/README.md`) starts from the population of the
+config and need not follow the same chain of runs.
 
 ### Stop rule
 
@@ -73,25 +84,33 @@ log of the calibration (`base-case1/base-case1.console.log`). The study itself r
 repository (worktree `v2-phase1`, branch `feat/v2-phase1`, directory `calibration/base-case1/`); the paths in
 `study.json` point there. Plans, events and figures of the runs are not committed (gigabytes).
 
-## Stationarity check
+## Repeat run (study `base-case1-stationarity`)
 
-A calibration run shows the shares of one 500-iteration run. A **stationarity run** asks: if I start from the
-calibrated plans with the final constants and let MATSim run again, do the shares stay where they are?
+A calibration run shows the shares at the end of one 500-iteration run. The **repeat run** asks: started from the
+plans of run 004, with the final constants and the same protocol, does the run end at the same shares? It is not a
+run without innovation: like every calibration run it restarts innovation at 45 % of the persons and switches it
+off at iteration 450 (the innovation rates are identical, `000.annealingRates.txt`). While innovation is on, the
+shares of the executed plans are far from the target, because many persons try a new plan: iteration 1 car 56.07 /
+pt 26.73 / walk 17.20 %, iteration 450 car 63.20 / pt 26.02 / walk 10.78 %; at the switch-off (iteration 451) they
+return to car 64.26 / pt 25.95 / walk 9.79 %. The same pattern holds for the calibration runs (run 000, iteration 1:
+car 55.68 / pt 27.50 / walk 16.83 %). Only the shares after the switch-off are compared with the target.
 
-It ran in this repository (study `base-case1-stationarity`), warm-started from the plans of run 004, with the final
-constants, 500 iterations, 6 h 15 min.
+It ran in this repository (study name `base-case1-stationarity`), warm-started from the plans of run 004, with the
+final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`.
 
 | | car | pt | walk |
 |---|---|---|---|
 | Target | 0.6390 | 0.2642 | 0.0968 |
 | Run 004 (calibration) | 0.6425 | 0.2600 | 0.0975 |
-| Stationarity run | **0.6427** | **0.2596** | **0.0977** |
+| Repeat run | **0.6427** | **0.2596** | **0.0977** |
 | Error (pp) | +0.37 | -0.46 | +0.09 |
 | Drift, selected plans (pp) | +0.04 | -0.06 | +0.02 |
 | Raw change it. 400 to 450 (pp) | +0.51 | -0.10 | -0.42 |
 
-It passes the stop rule: all shares within +-0.5 pp, drift far below 0.3 pp. The shares differ from run 004 by 0.04 pp
-at most. The pt share is the one closest to the limit (-0.46 pp).
+It passes the stop rule: all shares within +-0.5 pp, drift far below 0.3 pp. Its end point differs from run 004 by
+0.04 pp at most: the protocol reproduces the calibrated end point from the calibrated plans. It does not show that the
+shares stay put while innovation is on (they do not, see above), and the drift rows cover only iterations 400 to
+450. The pt share is the one closest to the limit (-0.46 pp).
 
 ## The fare switch and its check
 
@@ -100,7 +119,7 @@ first boarding**. This repository uses the fare module of the MATSim contrib vsp
 per trip, charged **when the trip ends**. The two differ only for a trip that is still running at the end of the
 simulation: before it paid at the start, now it does not pay.
 
-The stationarity run is the check of the switch: it used the vsp fare and kept the shares that were calibrated with
+The repeat run is the check of the switch: it used the vsp fare and ended at the shares that were calibrated with
 the old one (differences of 0.04 pp or less, see above). `python scripts/check_pt_fare.py` on its output
 (`calibration/base-case1-stationarity/runs/000`, last iteration) gives:
 
@@ -132,7 +151,7 @@ For comparison, the earlier calibration of the ptopt project (car price 0.40 USD
 ## Run times
 
 Each 500-iteration run of the 100 % population took 5 to 9 hours (8 threads, 1 QSim thread): 4 h 58 min, 9 h 15 min,
-5 h 18 min and 6 h 41 min for runs 000, 001, 002, 004, and 6 h 15 min for the stationarity run, plus 2 h 49 min lost
+5 h 18 min and 6 h 41 min for runs 000, 001, 002, 004, and 6 h 15 min for the repeat run, plus 2 h 49 min lost
 with the killed run 003. The times depend on the machine and on what else ran on it.
 
 ## What is not claimed
@@ -142,6 +161,7 @@ with the killed run 003. The times depend on the machine and on what else ran on
 - No claim about **traffic volumes, speeds, travel times, pt loads or distance distributions**. They were not
   compared with counts or other data.
 - Each constant set was run once (random seed 4711). Another seed would give slightly different shares. The
-  stationarity run shows stability of the plans, not independence of the seed.
+  repeat run shows that the protocol reproduces its end point from the calibrated plans, not independence of the
+  seed, and not that the shares stay put while innovation is on.
 - The constants are valid for **these prices, this fare and this input data**. Other prices or another network need
   a new calibration.

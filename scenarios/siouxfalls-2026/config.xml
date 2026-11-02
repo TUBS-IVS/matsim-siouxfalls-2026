@@ -81,7 +81,7 @@
 		<parameterset type="modeParams">
 			<param name="mode" value="car"/>
 			<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-			<!-- calibrated 2026-10-31 (docs/CALIBRATION-RESULTS.md, study base-case1 run 004, stationarity run passed); start value -0.246; 2014 scenario: -0.562 -->
+			<!-- calibrated 2026-10-31 (docs/CALIBRATION-RESULTS.md, study base-case1 run 004, repeat run within 0.04 pp); start value -0.246; 2014 scenario: -0.562 -->
 			<param name="constant" value="-0.22240436289719825"/>
 			<!-- 0.15 USD per km -->
 			<param name="monetaryDistanceRate" value="-0.00015"/>
@@ -216,7 +216,7 @@
 	</module>
 
 	<!-- Capacity learning of SwissRailRaptor: the router learns from earlier iterations which buses run full and
-	     routes around them. Every calibration and stationarity run had it on (scripts/calibration/calibrate.py,
+	     routes around them. Every calibration run and the repeat run had it on (scripts/calibration/calibrate.py,
 	     BASE_PARAMETERS), so the calibrated mode constants hold only with it on. RunSiouxFalls2026 switches it off
 	     for a sample below 1, whose scaled buses would teach the router wrong loads. -->
 	<module name="swissRailRaptor">

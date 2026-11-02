@@ -30,7 +30,11 @@ It writes `calibration/dryrun/runs/000/000.output_trips.csv.gz` and the constant
 
 ## A real study
 
-    .venv/Scripts/python scripts/calibration/calibrate.py --name base-case1 --iterations 500 --trials 15 --lr adaptive --threads 8
+    .venv/Scripts/python scripts/calibration/calibrate.py --name base-case1 --iterations 500 --trials 15 --lr adaptive --threads 8 --warm-start <plans>
+
+Study `base-case1` started with `--warm-start` from the final plans of the ptopt stationarity run `sf26-d13-stationarity`
+(SHA-256 and origin in `docs/CALIBRATION-RESULTS.md`, "Plans of run 000"); without them the first run starts from the
+population of the config.
 
 The study ends when every mode is within +-0.5 pp of the target and the selected plans have settled (drift at
 most 0.3 pp in the 50 iterations before the annealer's switch-off), or after `--trials` runs.

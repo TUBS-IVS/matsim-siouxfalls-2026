@@ -88,8 +88,10 @@ the README).
 | walk `constant` | 0 | 0 (fixed) |
 
 From the study `base-case1` (matsim-cablecar, branch `feat/v2-phase1`, commit
-`2d04cb057fc3f0dbdd06b3e2bb39197df92391f5`, its run 004) with the cablecar pt fare module, confirmed by the
-stationarity run `base-case1-stationarity` in this repository with the vsp pt fare (config of commit `d5e5c90`).
+`2d04cb057fc3f0dbdd06b3e2bb39197df92391f5`, its run 004; run 000 warm-started from the ptopt plans named in the
+calibration document) with the cablecar pt fare module; a repeat run with the same protocol (study
+`base-case1-stationarity`) in this repository with the vsp pt fare (config of commit `d5e5c90`) ended at the same
+shares within 0.04 pp.
 Details and numbers: [`docs/CALIBRATION-RESULTS.md`](../../docs/CALIBRATION-RESULTS.md).
 
 ## Verified counts
