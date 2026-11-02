@@ -55,7 +55,8 @@ The calibration is finished when both hold:
 ## Runs
 
 Shares are of the last iteration (500). "Error" is simulation minus target in pp. Drift is the selected-plans drift
-used by the stop rule. "Next step" is the change of the constants that the run caused (learning rate in brackets).
+used by the stop rule. "Next step" is the raw step the run caused, before the learning rate (in brackets) is
+applied: the constants of the next run differ by step x rate (run 000 to 001: car +0.1220 x 0.5 = +0.0610).
 
 | Run | car const. | pt const. | car / pt / walk share | Error car / pt / walk (pp) | Drift car / pt / walk (pp) | Next step car / pt (rate) | Run time |
 |---|---|---|---|---|---|---|---|
