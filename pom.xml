@@ -8,7 +8,7 @@
 	     artifactId = repository name -->
 	<groupId>org.matsim</groupId>
 	<artifactId>matsim-siouxfalls-2026</artifactId>
-	<version>2026.1-SNAPSHOT</version>
+	<version>2026.1</version>
 	<name>matsim-siouxfalls-2026</name>
 	<description>The calibrated Sioux Falls 2026 MATSim base scenario</description>
 

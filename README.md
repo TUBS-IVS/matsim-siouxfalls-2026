@@ -85,12 +85,27 @@ matsim-tools and Optuna.
 
 ## Use it in another project
 
-Planned, from the first release on:
+Release 2026.1 is the calibrated state of 2026-10-31. Include this repository as a **git submodule pinned at
+the tag `v2026.1`**, and point your config to `scenarios/siouxfalls-2026/` (or copy the config and keep the input
+paths):
 
-- Include this repository as a **git submodule pinned to a release tag**, and point your config to
-  `scenarios/siouxfalls-2026/` (or copy the config and keep the input paths).
-- The **equilibrium plans** of the calibrated base run will be a **release asset**, to start other runs from
-  (`--plans`).
+    git submodule add https://github.com/TUBS-IVS/matsim-siouxfalls-2026.git scenarios/siouxfalls-2026
+    git -C scenarios/siouxfalls-2026 checkout v2026.1
+
+The release has two plans files as **assets**, to start runs from (`--plans`). They are too large for the
+repository.
+
+| Asset | What | Bytes | SHA-256 |
+|---|---|---|---|
+| `siouxfalls-2026-equilibrium-plans.xml.gz` | Run 000 of the repeat run `base-case1-stationarity`: the calibrated end point. Use it as `--plans` for the runs of a study. | 72 847 461 | `c293c35454dbd898499801070a3279eee578806fa76c550413906418d58650eb` |
+| `siouxfalls-2026-warm-start-plans.xml.gz` | Run 000 of the ptopt study `sf26-d13-stationarity` (commit `714a57c`): the warm start of calibration run 000. | 72 933 178 | `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9` |
+| `SHA256SUMS` | Both sums. | | |
+
+Download the three files from the release page into the working directory, check them, and start a run from the
+equilibrium plans:
+
+    sha256sum -c SHA256SUMS
+    java -Xmx8g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/run1 --iterations 500 --plans siouxfalls-2026-equilibrium-plans.xml.gz
 
 ## Tests
 

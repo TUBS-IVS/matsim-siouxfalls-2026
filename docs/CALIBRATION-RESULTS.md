@@ -38,8 +38,8 @@ of an earlier equilibrium on the same persons and network: the stationarity run 
 -0.19211930 and pt -0.04074455, car 0.40 USD per km, no pt fare). File `000.output_plans.xml.gz`, 72 933 178
 bytes, SHA-256 `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`. That is why iteration 0 of run
 000 already shows car 63.82 / pt 26.60 / walk 9.58 % (the end point of that run) and not the shares of the initial
-population. The file is not committed (73 MB); it is to be published with the equilibrium plans of this scenario as
-a release asset. Without it, a rerun of the study (`scripts/calibration/README.md`) starts from the population of the
+population. The file is not committed (73 MB); it is published as the asset
+`siouxfalls-2026-warm-start-plans.xml.gz` of release v2026.1 (sums in the [README](../README.md#use-it-in-another-project)). Without it, a rerun of the study (`scripts/calibration/README.md`) starts from the population of the
 config and need not follow the same chain of runs.
 
 ### Stop rule
@@ -97,7 +97,7 @@ return to car 64.26 / pt 25.95 / walk 9.79 %. The same pattern holds for the cal
 car 55.68 / pt 27.50 / walk 16.83 %). Only the shares after the switch-off are compared with the target.
 
 It ran in this repository (study name `base-case1-stationarity`), warm-started from the plans of run 004, with the
-final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`.
+final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`. Its run-000 plans are the asset `siouxfalls-2026-equilibrium-plans.xml.gz` of release v2026.1.
 
 | | car | pt | walk |
 |---|---|---|---|
