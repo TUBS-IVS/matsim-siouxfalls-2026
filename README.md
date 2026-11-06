@@ -98,6 +98,12 @@ your project. Your own runner passes that config with
 `--config scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/config.xml`; MATSim resolves the input files relative
 to the config file.
 
+The pt fare of the config (`ptFare`, 1.50 USD per pt trip) is charged only by `PtFareModule` of MATSim contrib vsp.
+A consuming runner must register `PtFareConfigGroup` and install `PtFareModule`, as `prepareConfig` and
+`prepareControler` of `RunSiouxFalls2026` do. Or it replaces the fare by a module of its own and removes `ptFare`
+from the config, as matsim-siouxfalls-cablecar does with the fare of the cable car contrib. Without one of the two,
+every pt trip is free and the calibrated modal split does not hold.
+
 The release has two plans files as **assets**, to start runs from (`--plans`). They are too large for the
 repository.
 
