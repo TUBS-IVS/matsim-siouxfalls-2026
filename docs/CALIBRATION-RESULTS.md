@@ -97,7 +97,8 @@ return to car 64.26 / pt 25.95 / walk 9.79 %. The same pattern holds for the cal
 car 55.68 / pt 27.50 / walk 16.83 %). Only the shares after the switch-off are compared with the target.
 
 It ran in this repository (study name `base-case1-stationarity`), warm-started from the plans of run 004, with the
-final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`. Its run-000 plans are the asset
+final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`.
+Its run-000 plans are the asset
 `siouxfalls-2026-equilibrium-plans.xml.gz` of release v2026.1.
 
 | | car | pt | walk |
