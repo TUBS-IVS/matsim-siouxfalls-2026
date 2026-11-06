@@ -35,12 +35,12 @@ inputs (see "The fare switch and its check").
 **Plans of run 000.** Run 000 did not start from `population.xml.gz` but, with `--warm-start`, from the final plans
 of an earlier equilibrium on the same persons and network: the stationarity run of the ptopt calibration
 (TUBS-IVS/matsim-siouxfalls-ptopt, study `sf26-d13-stationarity`, run 000, commit `714a57c`; constants car
--0.19211930 and pt -0.04074455, car 0.40 USD per km, no pt fare). File `000.output_plans.xml.gz`, 72 933 178
-bytes, SHA-256 `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`. That is why iteration 0 of run
-000 already shows car 63.82 / pt 26.60 / walk 9.58 % (the end point of that run) and not the shares of the initial
-population. The file is not committed (73 MB); it is to be published with the equilibrium plans of this scenario as
-a release asset. Without it, a rerun of the study (`scripts/calibration/README.md`) starts from the population of the
-config and need not follow the same chain of runs.
+-0.19211930 and pt -0.04074455, car 0.40 USD per km, no pt fare). File `000.output_plans.xml.gz`. That is why
+iteration 0 of run 000 already shows car 63.82 / pt 26.60 / walk 9.58 % (the end point of that run) and not the shares
+of the initial population. The file is not committed (73 MB); it is published as the asset
+`siouxfalls-2026-warm-start-plans.xml.gz` of release v2026.1 (size and SHA-256 in the
+[README](../README.md#use-it-in-another-project)). Without it, a rerun of the study (`scripts/calibration/README.md`)
+starts from the population of the config and need not follow the same chain of runs.
 
 ### Stop rule
 
@@ -98,6 +98,8 @@ car 55.68 / pt 27.50 / walk 16.83 %). Only the shares after the switch-off are c
 
 It ran in this repository (study name `base-case1-stationarity`), warm-started from the plans of run 004, with the
 final constants, 500 iterations, 6 h 15 min. Its data: `docs/calibration-data/base-case1-stationarity/`.
+Its run-000 plans are the asset
+`siouxfalls-2026-equilibrium-plans.xml.gz` of release v2026.1.
 
 | | car | pt | walk |
 |---|---|---|---|
