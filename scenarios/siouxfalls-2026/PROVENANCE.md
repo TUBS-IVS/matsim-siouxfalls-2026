@@ -1,6 +1,7 @@
 # Provenance: Sioux Falls 2026 inputs
 
-The inputs of this directory went through two copies, and nothing was regenerated:
+The inputs of this directory went through two copies, and nothing was regenerated (one edit since, see "Edit: Line 2
+south terminal" below):
 
 1. `matsim-siouxfalls-ptopt` (TUBS-IVS) built and calibrated the scenario (OSM network, facilities, transit,
    population). Commit `a580ee21af6eee68424e6f3d1a6ad8014f693751` (2026-10-15), directories `scenarios/siouxfalls-osm/`
@@ -13,14 +14,15 @@ The inputs of this directory went through two copies, and nothing was regenerate
 
 ## Files
 
-SHA-256 of the file content with LF line ends (the git blob). The copies equal the source except `config.xml`.
+SHA-256 of the file content with LF line ends (the git blob). The copies equal the source except `config.xml`,
+`network.xml.gz` and `transitSchedule.xml.gz`.
 
 | File | Size in the source (bytes) | SHA-256 (source = copy) |
 |---|---|---|
-| `network.xml.gz` | 548344 | `cddd13ecae2fcb9260f08da2e38445e59c2abe4ece39f22c8fe610ef1b590489` |
+| `network.xml.gz` | 548344 | source `cddd13ecae2fcb9260f08da2e38445e59c2abe4ece39f22c8fe610ef1b590489`, edited, see "Edit: Line 2 south terminal" |
 | `population.xml.gz` | 4794937 | `a457578792eb93ea0590d9ceb30df9e253104c8d0e71e5db9efb8dcbddae13bd` |
 | `facilities.xml.gz` | 502007 | `40020af4f44123bd9b5d86b48d2f3aa15037dd3d72a54a83b1f80880e462da3a` |
-| `transitSchedule.xml.gz` | 18409 | `1d53da7d1c1a7dcfe61200b8bea921b2f8064c8a745c0401da3edd91637e258e` |
+| `transitSchedule.xml.gz` | 18409 | source `1d53da7d1c1a7dcfe61200b8bea921b2f8064c8a745c0401da3edd91637e258e`, edited, see "Edit: Line 2 south terminal" |
 | `vehicles.xml` | 602 | `d8b6c8bb6d3d68f35c7c5fbfdd8b2703171d7738fa5a33c62ebc2004ea0c17d5` |
 | `Siouxfalls_vehicles.xml` | 109701 | `560bd51466eda41a616cadc3535cebf8faefb6558fdfe6cc3948670c38fd702a` |
 | `facilities.provenance.txt` | 1071 | `ddce015dad0e0930a10d645eaae0a24144b4d0783f7403b3ebd978860f481dcf` |
@@ -94,8 +96,66 @@ calibration document) with the cablecar pt fare module; a repeat run with the sa
 shares within 0.04 pp.
 Details and numbers: [`docs/CALIBRATION-RESULTS.md`](../../docs/CALIBRATION-RESULTS.md).
 
+## Edit: Line 2 south terminal (2026-11-17)
+
+**Problem.** The two directions of every line end and start at one place: the last stop of one direction and the first stop
+of the other are 0 to 20 m apart, on the two sides of the road. Line 2 at its south end was the exception: `Line2_r`
+ended at stop `69_2`, 334 m north of `65_1`, where `Line2` starts. The 334 m come from the 2014 schedule, where the stop
+coordinates are 334 m apart as well. There, however, the last link of `Line2_r` (`69_2`) ended at node 21, where the first
+link of `Line2` (`65_1`) begins, and MATSim serves a stop at the end of its link: in 2014 both directions met at node 21.
+The OSM mapping of ptopt placed each stop on a link near its coordinate, so `Line2_r` stopped 307 m (path length) before
+the start of `Line2`.
+
+**Change.** `org.matsim.prepare.ExtendRouteToTerminal` (extension `LINE2_SOUTH`) extends the route `2_1to69_2` of
+`Line2_r` (the id is kept) over 8 links, 306.9 m southwards on the same primary road (the carriageway opposite the first
+links of `Line2`), to a new stop `65_1_r` at the coordinate of `65_1`, on link `13885082090002r`, the reverse of the link
+of `65_1` (`13885082090002f`).
+
+- Timetable: the 204 departures, their vehicles and the offsets of the 23 existing stops are unchanged. The new stop has
+  the offset 00:23:01 (`69_2`: 00:22:30), by the rule of the generator: offset of the first stop plus path distance at
+  10 m/s, rounded to whole seconds. Before changing anything, the tool checks that all 23 existing offsets follow this rule.
+- Network: the 8 links allowed `car` only; they now allow `bus,car,pt`, as the generator did for every link a bus uses.
+  Nothing else changed.
+- `transit.provenance.txt` describes the output of the generator and is left as it is (it counts 133 stop facilities;
+  the schedule now has 134).
+
+To reproduce (the inputs of commit `6441092`; the outputs equal the files here byte for byte):
+
+    ./mvnw -B -Prunner -DskipTests package
+    git show 6441092:scenarios/siouxfalls-2026/network.xml.gz > network-in.xml.gz
+    git show 6441092:scenarios/siouxfalls-2026/transitSchedule.xml.gz > schedule-in.xml.gz
+    java -cp target/matsim-siouxfalls-2026-2026.2-SNAPSHOT-runner.jar org.matsim.prepare.ExtendRouteToTerminal \
+      network-in.xml.gz schedule-in.xml.gz network.xml.gz transitSchedule.xml.gz
+
+| File | Before: bytes, SHA-256 | After: bytes, SHA-256 |
+|---|---|---|
+| `network.xml.gz` | 548344, `cddd13ecae2fcb9260f08da2e38445e59c2abe4ece39f22c8fe610ef1b590489` | 548323, `88787c080db5fb6ae1c4d3135bf891b40c354475e05990d3bb27a8c306bc699a` |
+| `transitSchedule.xml.gz` | 18409, `1d53da7d1c1a7dcfe61200b8bea921b2f8064c8a745c0401da3edd91637e258e` | 18468, `5f3789c6686829cfaab4345e697f000f898d9b09868b6eb5fac4497c4dc37f51` |
+
+Checks:
+
+- A MATSim read and write of the unchanged files reproduces them exactly (decompressed), so the decompressed diff of the
+  edit is the edit alone: 8 `modes` attributes in the network; 1 stop facility, 1 route stop and 8 route links in the
+  schedule.
+- `TransitScheduleValidator.validateAll`: no errors, no warnings.
+- `SiouxFallsInputsTest.everyLineEndsWhereItsReverseLineStarts` failed before the edit (`Line2_r ends at 69_2, Line2
+  starts at 65_1`) and passes after it.
+- A 1-iteration run of a 5 % sample: all 204 buses of `Line2_r` arrive at `65_1_r`; most arrive 228 s early there and
+  227 s early at `69_2` (all terminals run early, by 90 to 228 s, as before the edit).
+
+**Effect on results.** The mode constants were calibrated before this edit. Its effect on the modal split was not measured.
+
+**Not changed.**
+
+- Line 3, stops `27_1` / `32_5` (145 m apart), `48_4` / `29_1` (145 m) and `48_2` / `29_3` (76 m): they were 10 m apart
+  in 2014. In the OSM network the two directions run there on one-way streets: the links of all six stops have no
+  reverse link, and no link of the opposite direction lies within 40 m of any of them. The stops cannot be paired
+  without moving a stop off the street its bus drives on.
+- Line 2, southern section: the stops of the two directions are 266 m apart (`28_2`, `28_3`, `46_1`, `46_2`, `69_2`
+  against the nearest stop of `Line2`). The same holds in the 2014 schedule; it is not an artefact of the conversion.
+
 ## Verified counts
 
-`transitSchedule.xml.gz` has 10 transit routes and 2 040 departures. The 2 040 departures reference 2 040 distinct
+`transitSchedule.xml.gz` has 10 transit routes, 2 040 departures and 134 stop facilities. The 2 040 departures reference 2 040 distinct
 vehicle ids, and `Siouxfalls_vehicles.xml` defines exactly these 2 040 vehicles. `population.xml.gz` has 84 110
 persons. Checked by `SiouxFallsInputsTest` and `RunSiouxFalls2026Test`.
