@@ -17,6 +17,18 @@ From the repository root:
 The script needs exactly one `target/matsim-siouxfalls-2026-*-runner.jar` and finds a JDK 25 by itself
 (`JAVA_HOME` if it names one, else `C:\Program Files\Eclipse Adoptium\jdk-25*`).
 
+On Windows:
+
+- **The path of the repository must not contain spaces.** matsim-tools splits the `java` command at spaces and does
+  not quote the paths, so a clone under `C:\Users\First Last\...` fails (an 8.3 short path does not help: the script
+  resolves it back to the long one). Clone into a path such as `C:\matsim-runs\matsim-siouxfalls-2026`.
+- A JDK installed per user (`%LOCALAPPDATA%\Programs\Eclipse Adoptium\jdk-25*`) is not found: set `JAVA_HOME` in the
+  shell that starts the script.
+- If the home folder contains a space, the Maven wrapper needs `MAVEN_USER_HOME` set to a path without one (for
+  example the 8.3 short path of `%USERPROFILE%\.m2`); call it as `.\mvnw.cmd`.
+- For long runs pass `--jvm-args "-Xmx12g -Djava.awt.headless=true"`: without headless mode a display change
+  (docking, sleep of the screen) can end the JVM.
+
 ## Test
 
     .venv/Scripts/python -I -m pytest scripts/calibration -q
@@ -49,8 +61,8 @@ most 0.3 pp in the 50 iterations before the annealer's switch-off), or after `--
 | `--trials <n>` | 15 | Upper bound on the number of runs. |
 | `--lr fixed\|adaptive` | `fixed` | Learning rate of the constant updates: constant, or halved on a sign change. |
 | `--lr-base <x>` | 0.5 | (Initial) learning rate. |
-| `--asc-car <x>` | -0.246 | Start constant of car (the value of the config). |
-| `--asc-pt <x>` | 0.052 | Start constant of pt (the value of the config). |
+| `--asc-car <x>` | -0.246 | Start constant of car: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (-0.22240436289719825). A repeat run passes the calibrated value. |
+| `--asc-pt <x>` | 0.052 | Start constant of pt: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (0.05097606377624597). A repeat run passes the calibrated value. |
 | `--threads <n>` | 1 | `global.numberOfThreads` (replanning). |
 | `--qsim-threads <n>` | 1 | `qsim.numberOfThreads` (mobsim). |
 | `--jvm-args <args>` | `-Xmx8g` | Arguments of the `java` call. |

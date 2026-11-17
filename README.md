@@ -85,7 +85,8 @@ trip: a trip still running at the end of the simulation paid before and does not
 ## Calibrate it
 
 [`scripts/calibration/`](scripts/calibration/README.md) calibrates the mode constants of car and pt with
-matsim-tools and Optuna.
+matsim-tools and Optuna. The path of the repository must not contain spaces for these scripts (matsim-tools splits
+the `java` command at spaces); see the Windows notes there.
 
 ## Use it in another project
 
