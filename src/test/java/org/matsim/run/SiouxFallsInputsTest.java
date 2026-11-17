@@ -48,6 +48,8 @@ class SiouxFallsInputsTest {
 		assertThat(departures).isEqualTo(2040);
 		assertThat(vehicleIds).hasSize(departures);
 		assertThat(vehicleIds).allSatisfy(id -> assertThat(scenario.getTransitVehicles().getVehicles()).containsKey(id));
+		// 133 of the generator plus 65_1_r of the Line 2 south terminal edit (PROVENANCE.md)
+		assertThat(scenario.getTransitSchedule().getFacilities()).hasSize(134);
 	}
 
 	/**
