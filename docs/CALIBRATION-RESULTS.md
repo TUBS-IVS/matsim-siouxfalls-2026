@@ -3,7 +3,8 @@
 Calibrated on 2026-10-31. Short version: the two mode constants in `scenarios/siouxfalls-2026/config.xml` were tuned
 until the simulated modal split matches the published one of the Sioux Falls scenario to within half a percentage
 point. A repeat run in this repository, with the final constants and the same protocol, ended at the same
-shares (within 0.04 pp).
+shares (within 0.04 pp). A check run with the inputs of release 2026.2 (Line 2 south terminal edit, 2026-11-17)
+passes the same stop rule with the same constants (largest error -0.28 pp, pt).
 
 ## What was calibrated, and why
 
@@ -115,6 +116,50 @@ It passes the stop rule: all shares within +-0.5 pp, drift far below 0.3 pp. Its
 shares stay put while innovation is on (they do not, see above), and the drift rows cover only iterations 400 to
 450. The pt share is the one closest to the limit (-0.46 pp).
 
+## Check run with the Line 2 edit (study `base-case1-v2026.2-check`)
+
+The Line 2 south terminal edit (2026-11-17, "Edit: Line 2 south terminal" in
+[`PROVENANCE.md`](../scenarios/siouxfalls-2026/PROVENANCE.md)) changed the network and the transit schedule after the
+calibration. The check run asks: with the edited inputs and the final constants, does the protocol still end inside
+the stop rule? It is the protocol of the repeat run: 500 iterations of the 100 % population, the final constants,
+innovation switched off at iteration 450, 8 threads and 1 QSim thread. Inputs: commit `0c58b6d` (the release 2026.2
+has the same inputs and config). It started from the run-000 plans of the repeat run, i.e. the asset
+`siouxfalls-2026-equilibrium-plans.xml.gz` of release v2026.1 (SHA-256 `c293c354...650eb`): plans of the inputs
+before the edit, in which no agent uses the new stop `65_1_r`.
+
+Command (in a clone at `C:\matsim-runs\matsim-siouxfalls-2026`, see the Windows notes of
+[`scripts/calibration/README.md`](../scripts/calibration/README.md)):
+
+    .venv\Scripts\python scripts/calibration/calibrate.py --name base-case1-v2026.2-check --iterations 500 --trials 1 --lr adaptive --threads 8 --qsim-threads 1 --asc-car -0.22240436289719825 --asc-pt 0.05097606377624597 --jvm-args "-Xmx12g -Djava.awt.headless=true" --warm-start <v2026.1 equilibrium plans>
+
+It ran on a laptop (Intel Core Ultra 7 255U, 63.5 GB RAM) on 2026-11-17, 6 h 37 min. Its data:
+`docs/calibration-data/base-case1-v2026.2-check/`. Its run-000 plans are the asset
+`siouxfalls-2026-equilibrium-plans.xml.gz` of release v2026.2.
+
+| | car | pt | walk |
+|---|---|---|---|
+| Target | 0.6390 | 0.2642 | 0.0968 |
+| Repeat run (inputs before the edit) | 0.6427 | 0.2596 | 0.0977 |
+| Check run (inputs of 2026.2) | **0.6417** | **0.2614** | **0.0969** |
+| Error (pp) | +0.27 | -0.28 | +0.01 |
+| Change against the repeat run (pp) | -0.10 | +0.18 | -0.08 |
+| Drift, selected plans (pp) | +0.03 | +0.00 | -0.03 |
+| Raw change it. 400 to 450 (pp) | +0.50 | -0.04 | -0.46 |
+
+The executed shares follow the pattern of the repeat run: iteration 1 car 56.08 / pt 26.68 / walk 17.24 %,
+iteration 450 car 63.10 / pt 26.22 / walk 10.69 %, iteration 451 (innovation off) car 64.16 / pt 26.12 / walk
+9.72 %, iteration 500 car 64.17 / pt 26.14 / walk 9.69 % (`000.modestats.csv`).
+
+It passes the stop rule: all shares within +-0.5 pp, drift of the selected plans at most 0.03 pp. The constants are
+kept. The pt share is 0.18 pp higher than in the repeat run, and its error fell from -0.46 to -0.28 pp. The edit is
+used: in the last iteration 812 pt legs end at the new stop `65_1_r` (none start there, it is the last stop of
+`Line2_r`; 6 428 legs ride `Line2_r`). `python scripts/check_pt_fare.py` on the output gives 43 978 pt trips and
+43 978 `pt fare` events, -65 967.00 USD, 1.0000 events and -1.5000 USD per pt trip.
+
+Not shown: how much of the change against the repeat run comes from the edit and how much from the run itself (one
+seed each, different start plans: run 004 for the repeat run, the end of the repeat run here). The two are not
+separated; both are small against the tolerance.
+
 ## The fare switch and its check
 
 The study ran in `matsim-cablecar`, which charges the pt fare with its own module: 1.50 USD per pt trip, **at the
@@ -155,7 +200,8 @@ For comparison, the earlier calibration of the ptopt project (car price 0.40 USD
 
 Each 500-iteration run of the 100 % population took 5 to 9 hours (8 threads, 1 QSim thread): 4 h 58 min, 9 h 15 min,
 5 h 18 min and 6 h 41 min for runs 000, 001, 002, 004, and 6 h 15 min for the repeat run, plus 2 h 49 min lost
-with the killed run 003. The times depend on the machine and on what else ran on it.
+with the killed run 003. The check run with the Line 2 edit took 6 h 37 min on a laptop (Intel Core Ultra 7 255U).
+The times depend on the machine and on what else ran on it.
 
 ## What is not claimed
 
@@ -171,4 +217,5 @@ with the killed run 003. The times depend on the machine and on what else ran on
 - The input data changed after the calibration: Line 2 got a shared south terminal (2026-11-17, one more stop at the
   end of `Line2_r` and 8 links opened to bus; see "Edit: Line 2 south terminal" in
   [`PROVENANCE.md`](../scenarios/siouxfalls-2026/PROVENANCE.md)). The calibration and the repeat run used the inputs
-  before that edit; the modal split with the edited inputs was not measured.
+  before that edit. The constants were not recalibrated for the edited inputs; the check run (above) shows that they
+  still meet the stop rule with them (car +0.27, pt -0.28, walk +0.01 pp), with one seed.

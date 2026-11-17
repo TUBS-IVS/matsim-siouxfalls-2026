@@ -1,0 +1,28 @@
+{
+  "name": "base-case1-v2026.2-check",
+  "started": "2026-11-17T15:12:48",
+  "resumed": [],
+  "iterations": 500,
+  "switch_off": 450,
+  "trials": 1,
+  "target": {
+    "car": 0.639,
+    "pt": 0.2642,
+    "walk": 0.0968
+  },
+  "target_source": "Chakirov & Fourie (2014), Tab. 10, Case 1 (mean over 5 seeds)",
+  "tolerance": 0.005,
+  "drift_window": 50,
+  "max_drift": 0.003,
+  "lr": "adaptive",
+  "lr_base": 0.5,
+  "initial_asc": {
+    "car": -0.22240436289719825,
+    "pt": 0.05097606377624597,
+    "walk": 0.0
+  },
+  "config": "C:\\matsim-runs\\matsim-siouxfalls-2026\\scenarios\\siouxfalls-2026\\config.xml",
+  "warm_start": "C:\\matsim-runs\\000.output_plans.xml.gz",
+  "threads": 8,
+  "qsim_threads": 1
+}
