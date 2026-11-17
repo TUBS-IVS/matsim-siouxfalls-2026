@@ -68,7 +68,7 @@ import picocli.CommandLine;
  * a config module that MATSim does not know (from {@code --yaml}, for example a misspelt module name) fails. A failure gives a
  * non-zero exit code.
  */
-@CommandLine.Command(name = "RunSiouxFalls2026", header = ":: Sioux Falls 2026 ::", version = "2026.2-SNAPSHOT",
+@CommandLine.Command(name = "RunSiouxFalls2026", header = ":: Sioux Falls 2026 ::", version = "2026.2",
 	description = {"", "The Sioux Falls 2026 base scenario. Use \"run\" to run it."})
 public class RunSiouxFalls2026 extends MATSimApplication {
 

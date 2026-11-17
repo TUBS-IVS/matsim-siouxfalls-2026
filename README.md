@@ -89,13 +89,23 @@ matsim-tools and Optuna.
 
 ## Use it in another project
 
-Release 2026.1 is the calibrated state of 2026-10-31. Include this repository as a **git submodule pinned at
-the tag `v2026.1`**. The pin is the gitlink that `git add` stages after the checkout:
+Release 2026.2 is the calibrated state of 2026-10-31 plus the Line 2 south terminal edit of 2026-11-17 (see
+"Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). The mode constants
+are those of 2026.1; the modal split with the edited inputs was not measured. Release 2026.1 has the inputs before
+the edit. Include this repository as a **git submodule pinned at the tag `v2026.2`**. The pin is the gitlink that
+`git add` stages after the checkout:
 
     git submodule add https://github.com/TUBS-IVS/matsim-siouxfalls-2026.git scenarios/siouxfalls-2026
-    git -C scenarios/siouxfalls-2026 checkout v2026.1
+    git -C scenarios/siouxfalls-2026 checkout v2026.2
     git add scenarios/siouxfalls-2026
-    git commit -m "Pin matsim-siouxfalls-2026 at v2026.1"
+    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
+
+A project pinned at `v2026.1` moves to 2026.2 with:
+
+    git -C scenarios/siouxfalls-2026 fetch --tags
+    git -C scenarios/siouxfalls-2026 checkout v2026.2
+    git add scenarios/siouxfalls-2026
+    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
 
 The scenario inputs and the config are then at `scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/`, seen from
 your project. Your own runner passes that config with
@@ -108,8 +118,10 @@ A consuming runner must register `PtFareConfigGroup` and install `PtFareModule`,
 from the config, as matsim-siouxfalls-cablecar does with the fare of the cable car contrib. Without one of the two,
 every pt trip is free and the calibrated modal split does not hold.
 
-The release has two plans files as **assets**, to start runs from (`--plans`). They are too large for the
-repository.
+Release **v2026.1** has two plans files as **assets**, to start runs from (`--plans`). They are too large for the
+repository. Release 2026.2 has no assets of its own: use these, from the release page of v2026.1. They were made
+with the inputs before the Line 2 edit, so they are not an equilibrium of the 2026.2 inputs, and their use with
+those inputs was not tested.
 
 | Asset | What | Bytes | SHA-256 |
 |---|---|---|---|
@@ -117,7 +129,7 @@ repository.
 | `siouxfalls-2026-warm-start-plans.xml.gz` | Run 000 of the ptopt study `sf26-d13-stationarity` (commit `714a57c`): the warm start of calibration run 000. | 72 933 178 | `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9` |
 | `SHA256SUMS` | Both sums. | | |
 
-Download the three files from the release page into `scenarios/siouxfalls-2026/`, check them, and run this
+Download the three files from the release page of v2026.1 into `scenarios/siouxfalls-2026/`, check them, and run this
 repository's own runner from inside the submodule directory, starting from the equilibrium plans:
 
     cd scenarios/siouxfalls-2026

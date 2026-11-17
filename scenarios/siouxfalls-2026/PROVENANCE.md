@@ -124,7 +124,7 @@ To reproduce (the inputs of commit `6441092`; the outputs equal the files here b
     ./mvnw -B -Prunner -DskipTests package
     git show 6441092:scenarios/siouxfalls-2026/network.xml.gz > network-in.xml.gz
     git show 6441092:scenarios/siouxfalls-2026/transitSchedule.xml.gz > schedule-in.xml.gz
-    java -cp target/matsim-siouxfalls-2026-2026.2-SNAPSHOT-runner.jar org.matsim.prepare.ExtendRouteToTerminal \
+    java -cp target/matsim-siouxfalls-2026-*-runner.jar org.matsim.prepare.ExtendRouteToTerminal \
       network-in.xml.gz schedule-in.xml.gz network.xml.gz transitSchedule.xml.gz
 
 | File | Before: bytes, SHA-256 | After: bytes, SHA-256 |
