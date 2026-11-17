@@ -140,6 +140,9 @@ Checks:
 - `TransitScheduleValidator.validateAll`: no errors, no warnings.
 - `SiouxFallsInputsTest.everyLineEndsWhereItsReverseLineStarts` failed before the edit (`Line2_r ends at 69_2, Line2
   starts at 65_1`) and passes after it.
+- `python scripts/verify_line2_terminal.py` compares the inputs of `6441092` with the current ones: the terminal
+  distance of every line, the departures and old stops of `Line2_r`, the other routes and the changed links. It draws
+  [`docs/img/line2-south-terminal-before-after.png`](../../docs/img/line2-south-terminal-before-after.png).
 - A 1-iteration run of a 5 % sample: all 204 buses of `Line2_r` arrive at `65_1_r`; most arrive 228 s early there and
   227 s early at `69_2` (all terminals run early, by 90 to 228 s, as before the edit).
 
