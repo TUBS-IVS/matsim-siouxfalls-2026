@@ -16,6 +16,10 @@ The scenario is **calibrated** (2026-10-31): with the constants car -0.222404362
 walk 0 in `config.xml`, the simulated modal split is car 64.3 %, pt 26.0 %, walk 9.8 %, each within 0.5 pp of the
 target. Method, runs, repeat run and limits: [`docs/CALIBRATION-RESULTS.md`](docs/CALIBRATION-RESULTS.md).
 
+The network and the transit schedule changed after the calibration: Line 2 got a shared south terminal (2026-11-17,
+see "Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). Whether the
+modal split above still holds with the edited inputs was not measured.
+
 ## Four projects
 
 | Repository | Content |

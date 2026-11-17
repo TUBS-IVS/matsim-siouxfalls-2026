@@ -168,3 +168,7 @@ with the killed run 003. The times depend on the machine and on what else ran on
   seed, and not that the shares stay put while innovation is on.
 - The constants are valid for **these prices, this fare and this input data**. Other prices or another network need
   a new calibration.
+- The input data changed after the calibration: Line 2 got a shared south terminal (2026-11-17, one more stop at the
+  end of `Line2_r` and 8 links opened to bus; see "Edit: Line 2 south terminal" in
+  [`PROVENANCE.md`](../scenarios/siouxfalls-2026/PROVENANCE.md)). The calibration and the repeat run used the inputs
+  before that edit; the modal split with the edited inputs was not measured.
