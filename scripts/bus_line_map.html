@@ -1,0 +1,435 @@
+<title>Sioux Falls 2026 Bus Lines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<!-- Template of scripts/bus_line_map.py: the script replaces the DATA placeholder below with the map data. -->
+<style>
+/* Layout: a transit-planner sheet. Header with the check result, line selector, full-width map, then stop details and the per-direction table. */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --fg: #16202b; --muted: #586675; --rule: #d7dde3;
+  --map-bg: #fbfcfd; --net-car: #d3d9df; --net-bus: #8d97a2;
+  --l1: #2563c9; --l2: #d2462c; --l3: #12855a; --l4: #a2338c; --l5: #b67800; --l6: #0e7d8c; --l7: #6b4fc4;
+  --ok: #1b7f4b; --ok-bg: #e3f4ea; --bad: #c62828; --bad-bg: #fbe5e5; --before: #6b7480;
+  --sans: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1318; --panel: #151c23; --fg: #e5eaf0; --muted: #96a3b1; --rule: #29323c;
+  --map-bg: #11181f; --net-car: #28313a; --net-bus: #5b6773;
+  --l1: #5b93f0; --l2: #f07457; --l3: #3cc58d; --l4: #d76cc0; --l5: #e3a83a; --l6: #3cc2d4; --l7: #a28cf0;
+  --ok: #4cc387; --ok-bg: #133325; --bad: #ff6b6b; --bad-bg: #3a1717; --before: #9aa4ae; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1318; --panel: #151c23; --fg: #e5eaf0; --muted: #96a3b1; --rule: #29323c;
+  --map-bg: #11181f; --net-car: #28313a; --net-bus: #5b6773;
+  --l1: #5b93f0; --l2: #f07457; --l3: #3cc58d; --l4: #d76cc0; --l5: #e3a83a; --l6: #3cc2d4; --l7: #a28cf0;
+  --ok: #4cc387; --ok-bg: #133325; --bad: #ff6b6b; --bad-bg: #3a1717; --before: #9aa4ae; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 16px; }
+h1 { font-size: clamp(22px, 3vw, 30px); font-weight: 700; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 75ch; }
+.mono { font-family: var(--mono); font-size: 0.92em; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fact { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.fact b { font-variant-numeric: tabular-nums; }
+.fact.ok { background: var(--ok-bg); border-color: transparent; color: var(--ok); font-weight: 600; }
+.fact.bad { background: var(--bad-bg); border-color: transparent; color: var(--bad); font-weight: 600; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-right: 2px; }
+button.chip { font: inherit; font-size: 14px; border: 1px solid var(--rule); background: var(--panel); color: var(--fg);
+  border-radius: 999px; padding: 4px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button.chip .sw { width: 14px; height: 4px; border-radius: 2px; background: var(--c, var(--muted)); }
+button.chip[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--l1); outline-offset: 2px; }
+label.tog { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+
+.mapbox { position: relative; background: var(--map-bg); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden;
+  height: min(74vh, 860px); min-height: 380px; }
+#map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; }
+#map.dragging { cursor: grabbing; }
+.zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
+.zoom button { font: 600 18px/1 var(--sans); width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--rule);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.scale { position: absolute; left: 10px; bottom: 10px; font: 12px var(--mono); color: var(--muted); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 2px 6px; }
+.scale i { display: block; height: 3px; background: var(--muted); margin-top: 2px; }
+.hint { position: absolute; left: 10px; top: 10px; font-size: 12px; color: var(--muted); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 3px 8px; max-width: calc(100% - 70px); }
+
+/* map marks */
+.net-car { fill: none; stroke: var(--net-car); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.net-bus { fill: none; stroke: var(--net-bus); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.dir { fill: none; stroke: var(--c); stroke-width: 3.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.dir.rev { stroke-dasharray: 7 4; }
+.arrow { fill: var(--c); }
+.stop { stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.stop.fwd { fill: var(--c); stroke: var(--map-bg); }
+.stop.rev { fill: var(--map-bg); stroke: var(--c); stroke-width: 2.2; }
+.lbl { fill: var(--fg); font-family: var(--mono); paint-order: stroke; stroke: var(--map-bg); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.gap { stroke: var(--ok); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gap.bad { stroke: var(--bad); }
+.gaplbl { font-family: var(--mono); font-weight: 600; fill: var(--ok); paint-order: stroke; stroke: var(--map-bg); stroke-width: 4; vector-effect: non-scaling-stroke; }
+.gaplbl.bad { fill: var(--bad); }
+.before-path { fill: none; stroke: var(--before); stroke-width: 2.4; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.before-stop { fill: var(--map-bg); stroke: var(--bad); stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.sel-ring { fill: none; stroke: var(--fg); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sel-link { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.pair.dim { opacity: 0.12; }
+.hide-fwd .fwd-el, .hide-rev .rev-el, .hide-net .netg, .hide-lbl .lbl { display: none; }
+
+.below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .below { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.info dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+.info dt { color: var(--muted); font-size: 13px; }
+.info dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.empty { color: var(--muted); margin: 0; }
+.legend { display: grid; gap: 8px; font-size: 14px; }
+.legend div { display: flex; gap: 10px; align-items: center; }
+.legend svg { flex: none; }
+
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; }
+tr.pairstart td { border-top: 2px solid var(--rule); }
+tr[data-line] { cursor: pointer; }
+tr[data-line]:hover td { background: color-mix(in srgb, var(--panel) 85%, var(--fg)); }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.bad { background: var(--bad-bg); color: var(--bad); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+.dot.ring { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+.note { color: var(--muted); font-size: 13px; margin: 8px 0 0; max-width: 90ch; }
+@media (prefers-reduced-motion: no-preference) { .pair { transition: opacity 0.15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Sioux Falls 2026 bus lines, both directions</h1>
+    <p class="sub">Every line of <span class="mono">transitSchedule.xml.gz</span> drawn on <span class="mono">network.xml.gz</span>, with its stops and the gap between where one direction ends and the other starts. Inputs: <span class="mono" id="source"></span>, EPSG:26914.</p>
+    <div class="facts" id="facts"></div>
+  </header>
+
+  <div class="controls">
+    <div class="group" id="lines"><span>Line</span></div>
+    <div class="group" id="dirs"><span>Direction</span></div>
+    <div class="group">
+      <label class="tog"><input type="checkbox" id="t-lbl"> Stop IDs</label>
+      <label class="tog" id="tog-before" hidden><input type="checkbox" id="t-before" checked> <span id="t-before-text"></span></label>
+      <label class="tog"><input type="checkbox" id="t-net" checked> Road network</label>
+    </div>
+  </div>
+
+  <div class="mapbox">
+    <svg id="map" role="img" aria-label="Map of the bus lines in both directions">
+      <g class="netg"><path class="net-car" id="net-car"></path><path class="net-bus" id="net-bus"></path></g>
+      <g id="g-before"></g>
+      <g id="g-lines"></g>
+      <g id="g-sel"></g>
+    </svg>
+    <div class="hint">Drag to pan, scroll or pinch to zoom, click a stop for details.</div>
+    <div class="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">&minus;</button><button id="z-fit" aria-label="Fit selection" style="font-size:13px">fit</button></div>
+    <div class="scale" id="scale"></div>
+  </div>
+
+  <div class="below">
+    <section class="card info" id="info" aria-live="polite"></section>
+    <section class="card">
+      <h2>How to read the map</h2>
+      <div class="legend" id="legend">
+        <div><svg width="44" height="10"><line x1="2" y1="5" x2="42" y2="5" stroke="var(--l2)" stroke-width="3.2"/></svg><span>Line X, solid: the forward direction (e.g. <span class="mono">Line2</span>)</span></div>
+        <div><svg width="44" height="10"><line x1="2" y1="5" x2="42" y2="5" stroke="var(--l2)" stroke-width="3.2" stroke-dasharray="7 4"/></svg><span>Line X_r, dashed: the reverse direction (e.g. <span class="mono">Line2_r</span>)</span></div>
+        <div><svg width="44" height="14"><circle cx="14" cy="7" r="5" fill="var(--l2)" stroke="var(--map-bg)" stroke-width="1.6"/><circle cx="32" cy="7" r="5" fill="var(--map-bg)" stroke="var(--l2)" stroke-width="2.2"/></svg><span>Stop of the forward direction (dot), of the reverse direction (ring). A ring around a dot: both directions stop there.</span></div>
+        <div><svg width="44" height="14"><path d="M16 2 L28 7 L16 12 Z" fill="var(--l2)"/></svg><span>Travel direction. Each direction is drawn <span id="offset"></span> m to the right of its travel direction so that both are visible; stops sit at their real coordinates.</span></div>
+        <div><svg width="44" height="10"><line x1="2" y1="5" x2="42" y2="5" stroke="var(--ok)" stroke-width="2"/></svg><span>Terminal gap: last stop of one direction to first stop of the other, in metres. Green up to <span id="gapmax"></span> m (the limit of <span class="mono">SiouxFallsInputsTest</span>), red above.</span></div>
+        <div><svg width="44" height="10"><line x1="2" y1="5" x2="42" y2="5" stroke="var(--net-bus)" stroke-width="1.6"/></svg><span>Road open to bus (<span class="mono">modes</span> has <span class="mono">bus</span>); lighter roads are car only.</span></div>
+        <div id="legend-before" hidden><svg width="44" height="10"><line x1="2" y1="5" x2="42" y2="5" stroke="var(--before)" stroke-width="2.4" stroke-dasharray="2 4"/></svg><span id="legend-before-text"></span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Every direction, and where it meets the other one</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Line</th><th>Direction</th><th>Route id</th><th class="num">Stops</th><th class="num">Length</th><th class="num">Run time</th><th class="num">Departures</th><th>First stop</th><th>Last stop</th><th>Next direction starts</th><th class="num">Gap</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="notes"></div>
+  </section>
+</div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('map');
+  const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const COLORS = {};
+  D.pairs.forEach((p, i) => { COLORS[p.line] = `var(--l${(i % 7) + 1})`; });
+  const label = id => id.replace(/^Line(\d+)$/, 'Line $1');
+  const pts = p => p.map(q => q[0] + ',' + q[1]).join(' ');
+
+  document.getElementById('source').textContent = D.source || 'working tree';
+  document.getElementById('offset').textContent = D.offset;
+  document.getElementById('gapmax').textContent = D.gapMax;
+  document.getElementById('net-car').setAttribute('d', D.car);
+  document.getElementById('net-bus').setAttribute('d', D.bus);
+
+  // stops by id, and the elements whose size follows the zoom
+  const STOPS = {};
+  const scaled = [];
+  const gL = document.getElementById('g-lines');
+  for (const p of D.pairs) {
+    const g = el('g', { class: 'pair', 'data-line': p.line, style: '--c:' + COLORS[p.line] }, gL);
+    p.dirs.forEach((d, i) => {
+      const cls = i === 0 ? 'fwd' : 'rev';
+      el('polyline', { class: 'dir ' + cls + ' ' + cls + '-el', points: pts(d.path) }, g);
+      const ga = el('g', { class: cls + '-el' }, g);
+      for (const a of d.arrows) scaled.push([el('path', { class: 'arrow', d: 'M-1 -0.8 L1 0 L-1 0.8 Z' }, ga), 'arrow', a]);
+      d.stops.forEach(s => { STOPS[s.id] = { ...s, line: p.line, dir: d.id, cls, n: d.stops.length, route: d.route }; });
+    });
+    const gg = el('g', {}, g);
+    for (const gap of p.gaps) {
+      const [a, b] = gap.xy;
+      el('line', { class: 'gap' + (gap.ok ? '' : ' bad'), x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, gg);
+      const t = el('text', { class: 'gaplbl' + (gap.ok ? '' : ' bad') }, gg);
+      t.textContent = gap.m.toFixed(1) + ' m';
+      scaled.push([t, 'gaplbl', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]);
+    }
+    p.dirs.forEach((d, i) => {
+      const cls = i === 0 ? 'fwd' : 'rev';
+      const gs = el('g', { class: cls + '-el' }, g);
+      for (const s of d.stops) {
+        scaled.push([el('circle', { class: 'stop ' + cls, cx: s.xy[0], cy: s.xy[1] }, gs), 'stop', s.xy, s.seq === 1 || s.seq === d.stops.length]);
+        const t = el('text', { class: 'lbl' }, gs); t.textContent = s.id;
+        scaled.push([t, 'lbl', s.xy, cls]);
+      }
+    });
+  }
+
+  // directions as they were at --before REV
+  const gB = document.getElementById('g-before');
+  for (const b of D.befores) {
+    const g = el('g', { 'data-line': b.line, 'data-dir': b.dir.endsWith('_r') ? 'rev' : 'fwd' }, gB);
+    el('polyline', { class: 'before-path', points: pts(b.path) }, g);
+    for (const gap of b.gaps) {
+      const [p0, p1] = gap.xy, oldStop = gap.end === 'last' ? p0 : p1;
+      el('line', { class: 'gap' + (gap.ok ? '' : ' bad'), x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1] }, g);
+      scaled.push([el('circle', { class: 'before-stop', cx: oldStop[0], cy: oldStop[1] }, g), 'stop', oldStop, true]);
+      const t = el('text', { class: 'gaplbl' + (gap.ok ? '' : ' bad') }, g); t.textContent = `${gap.m.toFixed(0)} m at ${D.beforeRev}`;
+      scaled.push([t, 'gaplbl', [(p0[0] + p1[0]) / 2 + 30, (p0[1] + p1[1]) / 2]]);
+      const l = el('text', { class: 'lbl' }, g); l.textContent = `${gap.end === 'last' ? 'old end' : 'old start'} ${gap.end === 'last' ? gap.aStop : gap.bStop}`;
+      scaled.push([l, 'lbl', oldStop, 'before']);
+    }
+  }
+  if (D.befores.length) {
+    document.getElementById('tog-before').hidden = false;
+    document.getElementById('t-before-text').textContent = `As at ${D.beforeRev} (select a changed line)`;
+    document.getElementById('legend-before').hidden = false;
+    document.getElementById('legend-before-text').innerHTML = `Direction as it was at <span class="mono">${esc(D.beforeRev)}</span>, where its stops or route differ: <span class="mono">${D.befores.map(b => esc(b.dir) + (b.status === 'removed' ? ' (removed)' : '')).join(', ')}</span>.`;
+  }
+
+  // facts
+  const gaps = D.pairs.flatMap(p => p.gaps), bad = gaps.filter(g => !g.ok);
+  const facts = document.getElementById('facts');
+  const fact = (html, cls = '') => { const d = document.createElement('div'); d.className = 'fact ' + cls; d.innerHTML = html; facts.appendChild(d); };
+  fact(bad.length ? `<b>${bad.length}</b> of ${gaps.length} terminal gaps over ${D.gapMax} m` : `All ${gaps.length} terminal gaps within ${D.gapMax} m (largest ${Math.max(...gaps.map(g => g.m)).toFixed(1)} m)`, bad.length ? 'bad' : 'ok');
+  fact(`<b>${D.pairs.length}</b> lines, <b>${D.pairs.length * 2}</b> directions`);
+  fact(`<b>${D.counts.stops}</b> stop facilities`);
+  fact(`<b>${D.counts.busLinks}</b> of ${D.counts.links.toLocaleString('en')} links open to bus`);
+  for (const b of D.befores) for (const g of b.gaps.filter(x => x.end === 'last'))
+    fact(`At <span class="mono">${esc(D.beforeRev)}</span>: <span class="mono">${esc(g.a)}</span> ended <b>${g.m.toFixed(0)} m</b> from the start of <span class="mono">${esc(g.b)}</span>`);
+  const drawnDirs = new Set(D.befores.map(b => b.dir)), more = D.beforeNotes.filter(n => !drawnDirs.has(n.dir)).length;
+  if (more) fact(`<b>${more}</b> more ${more === 1 ? 'change' : 'changes'} since <span class="mono">${esc(D.beforeRev)}</span>, see the notes under the table`, 'bad');
+  if (D.beforeRev && !D.befores.length && !D.beforeNotes.length) fact(`No direction differs from <span class="mono">${esc(D.beforeRev)}</span>`);
+
+  // view
+  let vb = { x: 0, y: 0, w: D.width, h: D.height };
+  const state = { line: 'all', dir: 'both' };
+  const rect = () => svg.getBoundingClientRect();
+  const k = () => vb.w / Math.max(rect().width, 1);
+  let raf = 0;
+  function apply() {
+    const r = rect();
+    vb.h = vb.w * (r.height / Math.max(r.width, 1));
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    if (!raf) raf = requestAnimationFrame(resize);
+  }
+  function resize() {
+    raf = 0;
+    const m = k();
+    svg.classList.toggle('hide-lbl', !(document.getElementById('t-lbl').checked || state.line !== 'all'));
+    for (const [e, kind, a, extra] of scaled) {
+      if (kind === 'stop') e.setAttribute('r', (extra ? 6 : 4.2) * m);
+      else if (kind === 'arrow') e.setAttribute('transform', `translate(${a[0]} ${a[1]}) rotate(${a[2]}) scale(${5 * m})`);
+      else if (kind === 'lbl') {
+        const left = extra === 'rev';
+        e.setAttribute('x', a[0] + (left ? -9 : 9) * m); e.setAttribute('y', a[1] + (left ? 12 : -5) * m);
+        e.setAttribute('font-size', 11 * m); e.setAttribute('text-anchor', left ? 'end' : 'start');
+      } else if (kind === 'gaplbl') { e.setAttribute('x', a[0] + 10 * m); e.setAttribute('y', a[1] - 8 * m); e.setAttribute('font-size', 12.5 * m); }
+    }
+    drawSel();
+    const target = 110 * m, pow = Math.pow(10, Math.floor(Math.log10(target)));
+    const len = [1, 2, 5, 10].map(f => f * pow).filter(v => v <= target).pop();
+    document.getElementById('scale').innerHTML = (len >= 1000 ? (len / 1000) + ' km' : len + ' m') + `<i style="width:${len / m}px"></i>`;
+  }
+  function fit(b, pad = 0.08) {
+    const r = rect(), aspect = r.height / Math.max(r.width, 1);
+    let w = (b[2] - b[0]) * (1 + 2 * pad); const h = (b[3] - b[1]) * (1 + 2 * pad);
+    if (h / w > aspect) w = h / aspect;
+    w = Math.max(w, 300);
+    vb = { x: (b[0] + b[2]) / 2 - w / 2, y: (b[1] + b[3]) / 2 - (w * aspect) / 2, w, h: w * aspect };
+    apply();
+  }
+  function bboxOf(line) {
+    const P = D.pairs.filter(p => line === 'all' || p.line === line).flatMap(p => p.dirs.flatMap(d => d.path));
+    if (document.getElementById('t-before').checked) for (const b of D.befores) if (b.line === line) P.push(...b.path);
+    if (!P.length) return [0, 0, D.width, D.height];
+    return [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))];
+  }
+  function zoomAt(f, cx, cy) {
+    const w = Math.min(Math.max(vb.w * f, 120), D.width * 2.5), s = w / vb.w;
+    vb = { x: cx - (cx - vb.x) * s, y: cy - (cy - vb.y) * s, w, h: vb.h * s };
+    apply();
+  }
+  const toSvg = (cx, cy) => { const r = rect(); return [vb.x + (cx - r.left) * vb.w / r.width, vb.y + (cy - r.top) * vb.h / r.height]; };
+
+  // controls
+  const linesBox = document.getElementById('lines'), chips = {};
+  const addChip = (id, text, color) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.id = 'chip-' + id;
+    b.innerHTML = (color ? `<i class="sw" style="--c:${color}"></i>` : '') + esc(text);
+    b.addEventListener('click', () => selectLine(id, true)); linesBox.appendChild(b); chips[id] = b;
+  };
+  addChip('all', 'All');
+  for (const p of D.pairs) addChip(p.line, label(p.line), COLORS[p.line]);
+  const dirsBox = document.getElementById('dirs'), dchips = {};
+  for (const [id, text] of [['both', 'Both'], ['fwd', 'Forward only'], ['rev', 'Reverse only']]) {
+    const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.id = 'dir-' + id; b.textContent = text;
+    b.addEventListener('click', () => { state.dir = id; render(); }); dirsBox.appendChild(b); dchips[id] = b;
+  }
+  for (const id of ['t-lbl', 't-before', 't-net']) document.getElementById(id).addEventListener('change', render);
+
+  function selectLine(id, zoom) {
+    state.line = id;
+    try { history.replaceState(null, '', '#' + id.toLowerCase()); } catch (e) {}
+    render();
+    if (zoom) fit(bboxOf(id));
+  }
+  function render() {
+    for (const id in chips) chips[id].setAttribute('aria-pressed', String(id === state.line));
+    for (const id in dchips) dchips[id].setAttribute('aria-pressed', String(id === state.dir));
+    for (const g of gL.children) g.classList.toggle('dim', state.line !== 'all' && g.dataset.line !== state.line);
+    svg.classList.toggle('hide-fwd', state.dir === 'rev');
+    svg.classList.toggle('hide-rev', state.dir === 'fwd');
+    svg.classList.toggle('hide-net', !document.getElementById('t-net').checked);
+    const showBefore = document.getElementById('t-before').checked;
+    for (const g of gB.children) g.style.display = showBefore && g.dataset.line === state.line && (state.dir === 'both' || state.dir === g.dataset.dir) ? '' : 'none';
+    for (const tr of document.querySelectorAll('#tbody tr')) tr.style.opacity = state.line === 'all' || tr.dataset.line === state.line ? '1' : '0.45';
+    resize();
+  }
+
+  // stop details
+  let sel = null;
+  const info = document.getElementById('info');
+  function showInfo() {
+    if (!sel) { info.innerHTML = '<h2>Stop details</h2><p class="empty">Click a stop on the map to see its line, direction, position on the route, timetable offset and the nearest stop of the other direction.</p>'; return; }
+    const s = STOPS[sel], o = STOPS[s.near];
+    const role = s.seq === 1 ? 'first stop (terminal)' : s.seq === s.n ? 'last stop (terminal)' : 'intermediate stop';
+    info.innerHTML = `<h2>Stop <span class="mono">${esc(s.id)}</span></h2><dl>
+      <dt>Line</dt><dd><span class="dot${s.cls === 'rev' ? ' ring' : ''}" style="--c:${COLORS[s.line]}"></span><span class="mono">${esc(s.dir)}</span>, route <span class="mono">${esc(s.route)}</span></dd>
+      <dt>Position</dt><dd>stop ${s.seq} of ${s.n}, ${role}</dd>
+      <dt>Offset</dt><dd class="mono">${esc(s.offset)} after departure</dd>
+      <dt>Other direction</dt><dd>nearest stop of <span class="mono">${o ? esc(o.dir) : ''}</span>: <span class="mono">${esc(s.near)}</span>, <b>${s.nearDist} m</b> away${o && (o.seq === 1 || o.seq === o.n) ? ' (its terminal)' : ''}</dd>
+    </dl>`;
+  }
+  const gSel = document.getElementById('g-sel');
+  function drawSel() {
+    gSel.innerHTML = '';
+    if (!sel) return;
+    const s = STOPS[sel], o = STOPS[s.near], m = k();
+    if (o) el('line', { class: 'sel-link', x1: s.xy[0], y1: s.xy[1], x2: o.xy[0], y2: o.xy[1] }, gSel);
+    el('circle', { class: 'sel-ring', cx: s.xy[0], cy: s.xy[1], r: 11 * m }, gSel);
+  }
+  function pick(cx, cy) {
+    const [x, y] = toSvg(cx, cy);
+    let best = null, bd = 16 * k();
+    for (const id in STOPS) {
+      const s = STOPS[id];
+      if (state.line !== 'all' && s.line !== state.line) continue;
+      if ((state.dir === 'fwd' && s.cls === 'rev') || (state.dir === 'rev' && s.cls === 'fwd')) continue;
+      const d = Math.hypot(s.xy[0] - x, s.xy[1] - y);
+      if (d < bd) { bd = d; best = id; }
+    }
+    sel = best; showInfo(); drawSel();
+  }
+
+  // pan, pinch, wheel
+  const ptrs = new Map(); let moved = 0, pinch = null;
+  svg.addEventListener('pointerdown', e => { svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; svg.classList.add('dragging');
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; } });
+  svg.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) {
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+      const m = k(); vb.x -= dx * m; vb.y -= dy * m; apply();
+    } else if (ptrs.size === 2 && pinch) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); moved += 10;
+      const [cx, cy] = toSvg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(pinch.d / d, cx, cy); pinch.d = d;
+    }
+  });
+  svg.addEventListener('pointerup', e => { if (ptrs.size === 1 && moved < 5) pick(e.clientX, e.clientY); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) svg.classList.remove('dragging'); });
+  svg.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; svg.classList.remove('dragging'); });
+  svg.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = toSvg(e.clientX, e.clientY); zoomAt(Math.exp(e.deltaY * 0.0015), cx, cy); }, { passive: false });
+  const center = () => [vb.x + vb.w / 2, vb.y + vb.h / 2];
+  document.getElementById('z-in').addEventListener('click', () => zoomAt(0.6, ...center()));
+  document.getElementById('z-out').addEventListener('click', () => zoomAt(1 / 0.6, ...center()));
+  document.getElementById('z-fit').addEventListener('click', () => fit(bboxOf(state.line)));
+  new ResizeObserver(() => apply()).observe(svg);
+
+  // table and notes
+  const tb = document.getElementById('tbody');
+  for (const p of D.pairs) p.dirs.forEach((d, i) => {
+    const gap = p.gaps[i], tr = document.createElement('tr');
+    tr.dataset.line = p.line; if (i === 0) tr.className = 'pairstart';
+    tr.innerHTML = `<td>${i === 0 ? `<span class="dot" style="--c:${COLORS[p.line]}"></span>${esc(label(p.line))}` : ''}</td>
+      <td class="mono">${esc(d.id)}${i === 1 ? ' (dashed)' : ''}</td><td class="mono">${esc(d.route)}</td>
+      <td class="num">${d.stops.length}</td><td class="num">${d.lengthKm.toFixed(2)} km</td><td class="num">${d.minutes == null ? '' : d.minutes.toFixed(1) + ' min'}</td>
+      <td class="num">${d.departures}</td><td class="mono">${esc(d.stops[0].id)}</td><td class="mono">${esc(d.stops[d.stops.length - 1].id)}</td>
+      <td class="mono">${esc(gap.b)} at ${esc(gap.bStop)}</td>
+      <td class="num"><span class="badge ${gap.ok ? 'ok' : 'bad'}">${gap.m.toFixed(1)} m</span></td>`;
+    tr.addEventListener('click', () => { selectLine(p.line, true); document.querySelector('.mapbox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    tb.appendChild(tr);
+  });
+  const notes = document.getElementById('notes');
+  const note = html => { const p = document.createElement('p'); p.className = 'note'; p.innerHTML = html; notes.appendChild(p); };
+  for (const p of D.pairs) for (const d of p.dirs) if (d.routeIdMismatch)
+    note(`Route id <span class="mono">${esc(d.route)}</span> of <span class="mono">${esc(d.id)}</span> names other terminal stops than the route has (<span class="mono">${esc(d.stops[0].id)}</span> to <span class="mono">${esc(d.stops[d.stops.length - 1].id)}</span>).`);
+  if (D.unpaired.length) note(`Lines without a reverse line, not drawn: <span class="mono">${D.unpaired.map(esc).join(', ')}</span>.`);
+  for (const n of D.beforeNotes) note(`<span class="mono">${esc(n.dir)}</span> (${esc(n.status)}): ${esc(n.reason)}.`);
+  note('Click a row to show that line on the map.');
+
+  // start from the hash (#line2 ...) or all lines
+  const h = (location.hash || '').slice(1), first = D.pairs.find(p => p.line.toLowerCase() === h);
+  showInfo(); render(); apply();
+  selectLine(first ? first.line : 'all', false); fit(bboxOf(first ? first.line : 'all'));
+  window.addEventListener('hashchange', () => { const x = location.hash.slice(1), p = D.pairs.find(q => q.line.toLowerCase() === x); selectLine(p ? p.line : 'all', true); });
+})();
+</script>
