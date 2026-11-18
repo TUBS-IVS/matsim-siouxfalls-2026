@@ -148,7 +148,8 @@ Checks:
 
 **Effect on results.** The mode constants were calibrated before this edit. A check run with the edited inputs and
 the same constants (500 iterations, 100 %, one seed) ends inside the stop rule of the calibration: car +0.27, pt
--0.28, walk +0.01 pp from the target; pt is 0.18 pp higher than in the repeat run with the inputs before the edit.
+-0.28, walk +0.01 pp from the target; pt is 0.18 pp higher than in the repeat run with the inputs before the edit
+(one seed each and different start plans: the effect of the edit and the variation between runs are not separated).
 In its last iteration 812 pt legs end at `65_1_r`. Details: "Check run with the Line 2 edit" in
 [`docs/CALIBRATION-RESULTS.md`](../../docs/CALIBRATION-RESULTS.md).
 

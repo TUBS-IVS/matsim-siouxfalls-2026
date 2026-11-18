@@ -132,8 +132,9 @@ large for the repository.
 The assets of v2026.1 belong to the inputs before the Line 2 edit; they stay on the release page of v2026.1. Its
 `siouxfalls-2026-equilibrium-plans.xml.gz` (72 847 461 bytes, SHA-256
 `c293c35454dbd898499801070a3279eee578806fa76c550413906418d58650eb`) is the warm start of the check run, and its
-`siouxfalls-2026-warm-start-plans.xml.gz` the warm start of the calibration study. A project that pins v2026.2 uses
-the equilibrium plans of v2026.2.
+`siouxfalls-2026-warm-start-plans.xml.gz` (72 933 178 bytes, SHA-256
+`ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`) the warm start of the calibration study. A
+project that pins v2026.2 uses the equilibrium plans of v2026.2.
 
 Download the two files from the release page of v2026.2 into `scenarios/siouxfalls-2026/`, check them, and run this
 repository's own runner from inside the submodule directory, starting from the equilibrium plans:
