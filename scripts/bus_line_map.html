@@ -255,7 +255,8 @@ tr[data-line]:hover td { background: color-mix(in srgb, var(--panel) 85%, var(--
   fact(`<b>${D.counts.busLinks}</b> of ${D.counts.links.toLocaleString('en')} links open to bus`);
   for (const b of D.befores) for (const g of b.gaps.filter(x => x.end === 'last'))
     fact(`At <span class="mono">${esc(D.beforeRev)}</span>: <span class="mono">${esc(g.a)}</span> ended <b>${g.m.toFixed(0)} m</b> from the start of <span class="mono">${esc(g.b)}</span>`);
-  if (D.beforeNotes.length) fact(`<b>${D.beforeNotes.length}</b> more ${D.beforeNotes.length === 1 ? 'change' : 'changes'} since <span class="mono">${esc(D.beforeRev)}</span>, see the notes under the table`, 'bad');
+  const drawnDirs = new Set(D.befores.map(b => b.dir)), more = D.beforeNotes.filter(n => !drawnDirs.has(n.dir)).length;
+  if (more) fact(`<b>${more}</b> more ${more === 1 ? 'change' : 'changes'} since <span class="mono">${esc(D.beforeRev)}</span>, see the notes under the table`, 'bad');
   if (D.beforeRev && !D.befores.length && !D.beforeNotes.length) fact(`No direction differs from <span class="mono">${esc(D.beforeRev)}</span>`);
 
   // view

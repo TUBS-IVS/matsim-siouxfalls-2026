@@ -114,6 +114,13 @@ def test_added_and_removed_directions_are_named():
     assert data["unpaired"] == ["Line9"]
 
 
+def test_a_terminal_stop_moved_without_a_new_id_shows_its_old_gap():
+    old = schedule(["sC_r", "sA_r"], ["cb", "ba"], a_r_y=100)   # sA_r stood 100 m north of sA
+    data = build(gz(NETWORK), gz(FIXED), before=gz(old), before_rev="r1")
+    assert [(b["dir"], b["status"]) for b in data["befores"]] == [("Line1_r", "changed")]
+    assert [(g["end"], g["aStop"], g["m"], g["ok"]) for g in data["befores"][0]["gaps"]] == [("last", "sA_r", 100.0, False)]
+
+
 def test_nothing_is_reported_when_nothing_changed():
     data = build(gz(NETWORK), gz(FIXED), before=gz(FIXED), before_rev="r1", before_network=gz(NETWORK))
     assert data["befores"] == [] and data["beforeNotes"] == []

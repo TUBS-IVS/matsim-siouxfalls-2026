@@ -211,10 +211,13 @@ def build(network: bytes, schedule: bytes, before: bytes | None = None, before_r
                      nStops=len(old["stops"]), first=old["stops"][0][0], last=old["stops"][-1][0],
                      path=[sv(q) for q in offset_path(old_pts, OFFSET_METERS)], gaps=[])
             if other in old_lines:
-                if new is None or old["stops"][-1][0] != new["stops"][-1][0]:
-                    b["gaps"].append(dict(gap(lid, other, old_lines, old_stops), end="last"))
-                if new is None or old["stops"][0][0] != new["stops"][0][0]:
-                    b["gaps"].append(dict(gap(other, lid, old_lines, old_stops), end="first"))
+                # an old terminal gap is shown when it differs from today's: other stop, or same id moved
+                key = lambda g: (g["aStop"], g["bStop"], g["xy"])
+                for end, (x, y) in (("last", (lid, other)), ("first", (other, lid))):
+                    was = gap(x, y, old_lines, old_stops)
+                    now = gap(x, y, lines, stops) if new is not None and other in lines else None
+                    if now is None or key(was) != key(now):
+                        b["gaps"].append(dict(was, end=end))
             befores.append(b)
             if base not in drawn_lines:
                 before_notes.append(dict(dir=lid, status=b["status"], reason=(
