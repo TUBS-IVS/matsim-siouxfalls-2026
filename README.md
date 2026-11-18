@@ -82,6 +82,17 @@ script reads the output of a run with the older fare of the cable car module (sa
 compared. Note that the cable car module charged at the first boarding and the vsp module charges at the end of the
 trip: a trip still running at the end of the simulation paid before and does not pay now.
 
+## See the bus lines
+
+    python scripts/bus_line_map.py                     # writes target/bus-line-map.html
+    python scripts/bus_line_map.py --before 6441092    # also draws the directions that changed since that commit
+
+The page (open it in a browser) draws every bus line in both directions on the network, with its stops and the gap
+between the last stop of one direction and the first stop of the other, and marks a gap over 25 m (the limit of
+`SiouxFallsInputsTest`). With `--before REV` it overlays each direction as it was at `REV` where its stops or links
+differ, for example the Line 2 south terminal before the edit of 2026-11-17. Look at it after every change of the
+network or the schedule.
+
 ## Calibrate it
 
 [`scripts/calibration/`](scripts/calibration/README.md) calibrates the mode constants of car and pt with
@@ -128,7 +139,7 @@ repository's own runner from inside the submodule directory, starting from the e
 ## Tests
 
     ./mvnw -B verify                                   # Java tests, among them a 1 % run of one iteration
-    python -m pytest scripts -q                        # calibration and fare check scripts
+    python -m pytest scripts -q                        # calibration, fare check and bus line map scripts
 
 CI runs both and a 2-iteration run of a 5 % sample that must have pt trips and `pt fare` money events.
 
