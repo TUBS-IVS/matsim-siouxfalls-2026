@@ -124,7 +124,7 @@ To reproduce (the inputs of commit `6441092`; the outputs equal the files here b
     ./mvnw -B -Prunner -DskipTests package
     git show 6441092:scenarios/siouxfalls-2026/network.xml.gz > network-in.xml.gz
     git show 6441092:scenarios/siouxfalls-2026/transitSchedule.xml.gz > schedule-in.xml.gz
-    java -cp target/matsim-siouxfalls-2026-2026.2-SNAPSHOT-runner.jar org.matsim.prepare.ExtendRouteToTerminal \
+    java -cp target/matsim-siouxfalls-2026-*-runner.jar org.matsim.prepare.ExtendRouteToTerminal \
       network-in.xml.gz schedule-in.xml.gz network.xml.gz transitSchedule.xml.gz
 
 | File | Before: bytes, SHA-256 | After: bytes, SHA-256 |
@@ -146,7 +146,12 @@ Checks:
 - A 1-iteration run of a 5 % sample: all 204 buses of `Line2_r` arrive at `65_1_r`; most arrive 228 s early there and
   227 s early at `69_2` (all terminals run early, by 90 to 228 s, as before the edit).
 
-**Effect on results.** The mode constants were calibrated before this edit. Its effect on the modal split was not measured.
+**Effect on results.** The mode constants were calibrated before this edit. A check run with the edited inputs and
+the same constants (500 iterations, 100 %, one seed) ends inside the stop rule of the calibration: car +0.27, pt
+-0.28, walk +0.01 pp from the target; pt is 0.18 pp higher than in the repeat run with the inputs before the edit
+(one seed each and different start plans: the effect of the edit and the variation between runs are not separated).
+In its last iteration 812 pt legs end at `65_1_r`. Details: "Check run with the Line 2 edit" in
+[`docs/CALIBRATION-RESULTS.md`](../../docs/CALIBRATION-RESULTS.md).
 
 **Not changed.**
 

@@ -17,8 +17,10 @@ walk 0 in `config.xml`, the simulated modal split is car 64.3 %, pt 26.0 %, walk
 target. Method, runs, repeat run and limits: [`docs/CALIBRATION-RESULTS.md`](docs/CALIBRATION-RESULTS.md).
 
 The network and the transit schedule changed after the calibration: Line 2 got a shared south terminal (2026-11-17,
-see "Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). Whether the
-modal split above still holds with the edited inputs was not measured.
+see "Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). A check run with
+the edited inputs and the same constants (2026-11-17, one seed) ends at car 64.2 %, pt 26.1 %, walk 9.7 %, each
+within 0.5 pp of the target (largest error pt -0.28 pp), so the constants were kept; see "Check run with the Line 2
+edit" in the calibration results.
 
 ## Four projects
 
@@ -85,17 +87,28 @@ trip: a trip still running at the end of the simulation paid before and does not
 ## Calibrate it
 
 [`scripts/calibration/`](scripts/calibration/README.md) calibrates the mode constants of car and pt with
-matsim-tools and Optuna.
+matsim-tools and Optuna. The path of the repository must not contain spaces for these scripts (matsim-tools splits
+the `java` command at spaces); see the Windows notes there.
 
 ## Use it in another project
 
-Release 2026.1 is the calibrated state of 2026-10-31. Include this repository as a **git submodule pinned at
-the tag `v2026.1`**. The pin is the gitlink that `git add` stages after the checkout:
+Release 2026.2 is the calibrated state of 2026-10-31 plus the Line 2 south terminal edit of 2026-11-17 (see
+"Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). The mode constants
+are those of 2026.1; a check run with the edited inputs keeps them inside the stop rule (car +0.27, pt -0.28, walk
++0.01 pp). Release 2026.1 has the inputs before the edit. Include this repository as a **git submodule pinned at the
+tag `v2026.2`**. The pin is the gitlink that `git add` stages after the checkout:
 
     git submodule add https://github.com/TUBS-IVS/matsim-siouxfalls-2026.git scenarios/siouxfalls-2026
-    git -C scenarios/siouxfalls-2026 checkout v2026.1
+    git -C scenarios/siouxfalls-2026 checkout v2026.2
     git add scenarios/siouxfalls-2026
-    git commit -m "Pin matsim-siouxfalls-2026 at v2026.1"
+    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
+
+A project pinned at `v2026.1` moves to 2026.2 with:
+
+    git -C scenarios/siouxfalls-2026 fetch --tags
+    git -C scenarios/siouxfalls-2026 checkout v2026.2
+    git add scenarios/siouxfalls-2026
+    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
 
 The scenario inputs and the config are then at `scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/`, seen from
 your project. Your own runner passes that config with
@@ -108,16 +121,22 @@ A consuming runner must register `PtFareConfigGroup` and install `PtFareModule`,
 from the config, as matsim-siouxfalls-cablecar does with the fare of the cable car contrib. Without one of the two,
 every pt trip is free and the calibrated modal split does not hold.
 
-The release has two plans files as **assets**, to start runs from (`--plans`). They are too large for the
-repository.
+Release v2026.2 has the equilibrium plans of its inputs as an **asset**, to start runs from (`--plans`). It is too
+large for the repository.
 
-| Asset | What | Bytes | SHA-256 |
+| Asset of v2026.2 | What | Bytes | SHA-256 |
 |---|---|---|---|
-| `siouxfalls-2026-equilibrium-plans.xml.gz` | Run 000 of the repeat run `base-case1-stationarity`: the calibrated end point. Use it as `--plans` for the runs of a study. | 72 847 461 | `c293c35454dbd898499801070a3279eee578806fa76c550413906418d58650eb` |
-| `siouxfalls-2026-warm-start-plans.xml.gz` | Run 000 of the ptopt study `sf26-d13-stationarity` (commit `714a57c`): the warm start of calibration run 000. | 72 933 178 | `ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9` |
-| `SHA256SUMS` | Both sums. | | |
+| `siouxfalls-2026-equilibrium-plans.xml.gz` | Run 000 of the check run `base-case1-v2026.2-check`: the end point with the inputs of 2026.2 and the calibrated constants. Use it as `--plans` for the runs of a study. | 72 777 861 | `a37ac9a8541a3f5a330eaf87bd1da828b3963b79fc61fd20e0c436beb9df1e82` |
+| `SHA256SUMS` | Its sum. | | |
 
-Download the three files from the release page into `scenarios/siouxfalls-2026/`, check them, and run this
+The assets of v2026.1 belong to the inputs before the Line 2 edit; they stay on the release page of v2026.1. Its
+`siouxfalls-2026-equilibrium-plans.xml.gz` (72 847 461 bytes, SHA-256
+`c293c35454dbd898499801070a3279eee578806fa76c550413906418d58650eb`) is the warm start of the check run, and its
+`siouxfalls-2026-warm-start-plans.xml.gz` (72 933 178 bytes, SHA-256
+`ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`) the warm start of the calibration study. A
+project that pins v2026.2 uses the equilibrium plans of v2026.2.
+
+Download the two files from the release page of v2026.2 into `scenarios/siouxfalls-2026/`, check them, and run this
 repository's own runner from inside the submodule directory, starting from the equilibrium plans:
 
     cd scenarios/siouxfalls-2026
