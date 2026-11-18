@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -23,14 +24,20 @@ NETWORK = """<?xml version="1.0" encoding="UTF-8"?>
 </links></network>"""
 
 
-def schedule(reverse_stops: list[str], reverse_links: list[str], reverse_route: str = "sC_rtosA_r") -> str:
-    """Line1 runs a -> c (stops sA, sC); Line1_r runs back with the given stops and links."""
+EXTRA_LINE = """<transitLine id="Line9"><transitRoute id="sAtosC"><transportMode>bus</transportMode><routeProfile>
+<stop refId="sA" arrivalOffset="00:00:00" departureOffset="00:00:00"/><stop refId="sC" arrivalOffset="00:02:00" departureOffset="00:02:00"/>
+</routeProfile><route><link refId="ab"/><link refId="bc"/></route><departures/></transitRoute></transitLine>"""
+
+
+def schedule(reverse_stops: list[str], reverse_links: list[str], reverse_route: str = "sC_rtosA_r",
+             a_r_y: float = 5, extra: str = "") -> str:
+    """Line1 runs a -> c (stops sA, sC); Line1_r runs back with the given stops and links. sA_r lies a_r_y north of sA."""
     stop = lambda s: f'<stop refId="{s}" arrivalOffset="00:00:00" departureOffset="00:0{reverse_stops.index(s) if s in reverse_stops else 0}:00"/>'
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <transitSchedule><transitStops>
 <stopFacility id="sA" x="0" y="0" linkRefId="ab"/><stopFacility id="sC" x="200" y="0" linkRefId="bc"/>
 <stopFacility id="sC_r" x="200" y="5" linkRefId="cb"/><stopFacility id="sB_r" x="100" y="5" linkRefId="ba"/>
-<stopFacility id="sA_r" x="0" y="5" linkRefId="ba"/>
+<stopFacility id="sA_r" x="0" y="{a_r_y}" linkRefId="ba"/>
 </transitStops>
 <transitLine id="Line1"><transitRoute id="sAtosC"><transportMode>bus</transportMode><routeProfile>
 <stop refId="sA" arrivalOffset="00:00:00" departureOffset="00:00:00"/><stop refId="sC" arrivalOffset="00:02:00" departureOffset="00:02:00"/>
@@ -40,6 +47,7 @@ def schedule(reverse_stops: list[str], reverse_links: list[str], reverse_route: 
 {''.join(stop(s) for s in reverse_stops)}
 </routeProfile><route>{''.join(f'<link refId="{l}"/>' for l in reverse_links)}</route>
 <departures><departure id="1" departureTime="06:00:00"/><departure id="2" departureTime="07:00:00"/></departures></transitRoute></transitLine>
+{extra}
 </transitSchedule>"""
 
 
@@ -84,6 +92,44 @@ def test_a_direction_that_changed_since_before_is_drawn_as_it_was():
     assert [(g["end"], g["aStop"], g["ok"]) for g in b["gaps"]] == [("last", "sB_r", False)]
 
 
+def test_a_route_on_a_link_renamed_since_before_is_drawn_from_the_old_network():
+    old_network = NETWORK.replace('id="ba"', 'id="ba_old"')
+    old = schedule(["sC_r", "sB_r"], ["cb", "ba_old"], "sC_rtosB_r")
+    data = build(gz(NETWORK), gz(FIXED), before=gz(old), before_rev="abc1234", before_network=gz(old_network))
+    assert [(b["dir"], b["status"], b["last"]) for b in data["befores"]] == [("Line1_r", "changed", "sB_r")]
+    assert data["beforeNotes"] == []
+    # without the old network, the direction cannot be drawn: it is named, not dropped
+    data = build(gz(NETWORK), gz(FIXED), before=gz(old), before_rev="abc1234")
+    assert data["befores"] == []
+    assert [(n["dir"], n["status"]) for n in data["beforeNotes"]] == [("Line1_r", "not drawn")]
+    assert "ba_old" in data["beforeNotes"][0]["reason"]
+
+
+def test_added_and_removed_directions_are_named():
+    data = build(gz(NETWORK), gz(FIXED), before=gz(schedule(["sC_r", "sA_r"], ["cb", "ba"], extra=EXTRA_LINE)), before_rev="r1")
+    assert [(b["dir"], b["status"]) for b in data["befores"]] == [("Line9", "removed")]
+    assert [(n["dir"], n["status"]) for n in data["beforeNotes"]] == [("Line9", "removed")]   # no current line shows it
+    data = build(gz(NETWORK), gz(schedule(["sC_r", "sA_r"], ["cb", "ba"], extra=EXTRA_LINE)), before=gz(FIXED), before_rev="r1")
+    assert data["befores"] == [] and [(n["dir"], n["status"]) for n in data["beforeNotes"]] == [("Line9", "added")]
+    assert data["unpaired"] == ["Line9"]
+
+
+def test_nothing_is_reported_when_nothing_changed():
+    data = build(gz(NETWORK), gz(FIXED), before=gz(FIXED), before_rev="r1", before_network=gz(NETWORK))
+    assert data["befores"] == [] and data["beforeNotes"] == []
+
+
+def test_a_gap_just_over_the_limit_is_not_rounded_into_it():
+    gaps = build(gz(NETWORK), gz(schedule(["sC_r", "sA_r"], ["cb", "ba"], a_r_y=25.03)))["pairs"][0]["gaps"]
+    assert gaps[1]["m"] == 25.0 and gaps[1]["ok"] is False
+
+
+def test_the_limit_is_that_of_the_java_test():
+    java = (REPO / "src/test/java/org/matsim/run/SiouxFallsInputsTest.java").read_text(encoding="utf-8")
+    m = re.search(r"TERMINAL_PAIR_MAX_DISTANCE_METERS\s*=\s*([0-9.]+)", java)
+    assert m and float(m.group(1)) == GAP_MAX_METERS
+
+
 def test_a_route_id_that_names_other_terminals_is_flagged():
     stale = schedule(["sC_r", "sA_r"], ["cb", "ba"], "sC_rtosB_r")   # extended to sA_r, id kept
     _, rev = build(gz(NETWORK), gz(stale))["pairs"][0]["dirs"]
@@ -105,5 +151,5 @@ def test_the_lines_of_the_scenario_pair_up_and_meet(tmp_path):
     assert main(["--repo", str(REPO), "--out", str(out)]) == 0
     data = build((SCENARIO / "network.xml.gz").read_bytes(), (SCENARIO / "transitSchedule.xml.gz").read_bytes())
     assert len(data["pairs"]) == 5 and data["unpaired"] == []
-    assert all(g["m"] <= GAP_MAX_METERS for p in data["pairs"] for g in p["gaps"])
+    assert all(g["ok"] for p in data["pairs"] for g in p["gaps"])
     assert out.stat().st_size > 100_000

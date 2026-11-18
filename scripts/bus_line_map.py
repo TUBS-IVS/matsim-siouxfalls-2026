@@ -116,8 +116,10 @@ def seconds(hms: str) -> int:
 # ---- the page data ---------------------------------------------------------------------------------------------
 
 def build(network: bytes, schedule: bytes, before: bytes | None = None, before_rev: str | None = None,
-          source: str = "") -> dict:
-    """Everything the page draws, in SVG coordinates (metres, x from the west edge, y down from the north edge)."""
+          source: str = "", before_network: bytes | None = None) -> dict:
+    """Everything the page draws, in SVG coordinates (metres, x from the west edge, y down from the north edge).
+
+    before / before_network: schedule and network at before_rev (the network defaults to the current one)."""
     nodes, links = read_network(network)
     stops, lines = read_schedule(schedule)
     xs = [p[0] for p in nodes.values()]
@@ -167,8 +169,9 @@ def build(network: bytes, schedule: bytes, before: bytes | None = None, before_r
 
     def gap(a, b, lines_, stops_):
         end, start = lines_[a]["stops"][-1][0], lines_[b]["stops"][0][0]
-        m = round(dist(stops_[end], stops_[start]), 1)
-        return dict(a=a, aStop=end, b=b, bStop=start, m=m, ok=m <= GAP_MAX_METERS, xy=[sv(stops_[end]), sv(stops_[start])])
+        d = dist(stops_[end], stops_[start])   # compared unrounded, as SiouxFallsInputsTest does; rounded for display
+        return dict(a=a, aStop=end, b=b, bStop=start, m=round(d, 1), ok=d <= GAP_MAX_METERS,
+                    xy=[sv(stops_[end]), sv(stops_[start])])
 
     pairs = []
     for lid in sorted(l for l in lines if not l.endswith("_r") and l + "_r" in lines):
@@ -177,32 +180,52 @@ def build(network: bytes, schedule: bytes, before: bytes | None = None, before_r
                           gaps=[gap(lid, rid, lines, stops), gap(rid, lid, lines, stops)]))
     unpaired = sorted(set(lines) - {d["id"] for p in pairs for d in p["dirs"]})
 
-    befores = []
+    # Directions as they were at before_rev: the old route is drawn on the old network, so a link that was renamed,
+    # split or moved since is drawn where it was. Every direction that differs is either drawn (befores) or named
+    # with the reason why it cannot be (beforeNotes); none is dropped silently.
+    befores, before_notes = [], []
     if before is not None:
+        old_nodes, old_links = read_network(before_network) if before_network is not None else (nodes, links)
         old_stops, old_lines = read_schedule(before)
-        for p in pairs:
-            for d in p["dirs"]:
-                lid, old = d["id"], old_lines.get(d["id"])
-                new = lines[lid]
-                if old is None or (old["links"] == new["links"] and [s for s, _ in old["stops"]] == [s for s, _ in new["stops"]]):
+        drawn_lines = {p["line"] for p in pairs}
+        for lid in sorted(set(old_lines) | set(lines)):
+            old, new = old_lines.get(lid), lines.get(lid)
+            if old is None:
+                before_notes.append(dict(dir=lid, status="added", reason=f"new since {before_rev}"))
+                continue
+            missing = [l for l in old["links"] if l not in old_links]
+            if missing:
+                before_notes.append(dict(dir=lid, status="not drawn", reason=(
+                    f"its route at {before_rev} uses links that are not in the network of {before_rev} ("
+                    + ", ".join(missing[:3]) + (", ..." if len(missing) > 3 else "") + ")")))
+                continue
+            old_pts = path_of(old["links"], old_nodes, old_links)
+            if new is not None:
+                same_route = old["links"] == new["links"] and old_pts == path_of(new["links"], nodes, links)
+                same_stops = [(s, old_stops[s]) for s, _ in old["stops"]] == [(s, stops[s]) for s, _ in new["stops"]]
+                if same_route and same_stops:
                     continue
-                other = lid[:-2] if lid.endswith("_r") else lid + "_r"
-                if not all(l in links for l in old["links"]) or other not in old_lines:
-                    continue
-                pts = offset_path(path_of(old["links"], nodes, links), OFFSET_METERS)
-                b = dict(dir=lid, line=p["line"], route=old["route"], nStops=len(old["stops"]), path=[sv(q) for q in pts],
-                         first=old["stops"][0][0], last=old["stops"][-1][0], gaps=[])
-                if old["stops"][-1][0] != new["stops"][-1][0]:
+            base = lid[:-2] if lid.endswith("_r") else lid
+            other = base if lid.endswith("_r") else lid + "_r"
+            b = dict(dir=lid, line=base, status="removed" if new is None else "changed", route=old["route"],
+                     nStops=len(old["stops"]), first=old["stops"][0][0], last=old["stops"][-1][0],
+                     path=[sv(q) for q in offset_path(old_pts, OFFSET_METERS)], gaps=[])
+            if other in old_lines:
+                if new is None or old["stops"][-1][0] != new["stops"][-1][0]:
                     b["gaps"].append(dict(gap(lid, other, old_lines, old_stops), end="last"))
-                if old["stops"][0][0] != new["stops"][0][0]:
+                if new is None or old["stops"][0][0] != new["stops"][0][0]:
                     b["gaps"].append(dict(gap(other, lid, old_lines, old_stops), end="first"))
-                befores.append(b)
+            befores.append(b)
+            if base not in drawn_lines:
+                before_notes.append(dict(dir=lid, status=b["status"], reason=(
+                    f"drawn as it was at {before_rev}, but no line of the current schedule can show it")))
 
     return dict(source=source, beforeRev=before_rev, width=round(max(xs) - x0), height=round(y1 - min(ys)),
                 crs="EPSG:26914", gapMax=GAP_MAX_METERS, offset=OFFSET_METERS,
                 counts=dict(nodes=len(nodes), links=len(links), busLinks=sum("bus" in l["modes"] for l in links.values()),
                             stops=len(stops)),
-                car=" ".join(car), bus=" ".join(bus), pairs=pairs, unpaired=unpaired, befores=befores)
+                car=" ".join(car), bus=" ".join(bus), pairs=pairs, unpaired=unpaired, befores=befores,
+                beforeNotes=before_notes)
 
 
 def render(data: dict, template: str) -> str:
@@ -236,9 +259,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     scenario = a.repo / SCENARIO
-    before = git(a.repo, "show", f"{a.before}:{SCENARIO.as_posix()}/transitSchedule.xml.gz") if a.before else None
+    old = lambda name: git(a.repo, "show", f"{a.before}:{SCENARIO.as_posix()}/{name}") if a.before else None
     data = build((scenario / "network.xml.gz").read_bytes(), (scenario / "transitSchedule.xml.gz").read_bytes(),
-                 before, a.before, describe_source(a.repo))
+                 old("transitSchedule.xml.gz"), a.before, describe_source(a.repo), old("network.xml.gz"))
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(render(data, TEMPLATE.read_text(encoding="utf-8")), encoding="utf-8")
 
@@ -253,8 +276,12 @@ def main(argv: list[str] | None = None) -> int:
     if data["unpaired"]:
         print("  lines without a reverse line: " + ", ".join(data["unpaired"]))
     for b in data["befores"]:
-        print(f"  changed since {a.before}: {b['dir']} (was {b['first']} -> {b['last']}, {b['nStops']} stops)"
+        print(f"  {b['status']} since {a.before}: {b['dir']} (was {b['first']} -> {b['last']}, {b['nStops']} stops)"
               + "".join(f"; then {g['a']} ended {g['m']} m from the start of {g['b']}" for g in b["gaps"] if g["end"] == "last"))
+    for n in data["beforeNotes"]:
+        print(f"  {n['dir']}: {n['reason']}")
+    if a.before and not data["befores"] and not data["beforeNotes"]:
+        print(f"  no direction differs from {a.before}")
     bad = [g for p in data["pairs"] for g in p["gaps"] if not g["ok"]]
     return 1 if bad else 0
 
