@@ -165,25 +165,38 @@ Before publishing, resolve the tag to a commit and verify the release assets wit
 Keep published tags and their assets unchanged and available so older study runs can be reproduced. Development
 versions, drafts and prereleases are excluded from consumer updates.
 
-The [consumer update workflow](.github/workflows/update-consumers.yml) runs when a release is
-published. To retry, dispatch it with the latest stable tag. It orders stable releases by year and
-release number, rejects superseded tags, resolves the Git tag to its commit and checks the downloaded
-equilibrium plans against `SHA256SUMS`. Both preparation jobs receive the same tag, commit, plan
-SHA-256 and release URL.
+The [consumer update workflow](.github/workflows/update-consumers.yml) handles stable base releases
+for PT-Opt and Sioux Falls Cable Car. No jobs run unless the base repository variable
+`CONSUMER_UPDATE_MODE` is set to `review` or `merge`. Once enabled, publishing a stable release with
+the workflow in the tagged revision triggers it. To start it manually or retry, dispatch it from the
+base repository's default branch with the latest stable tag. The workflow orders stable releases
+by year and release number, rejects superseded tags, resolves the Git tag to its commit and checks
+the downloaded equilibrium plans against `SHA256SUMS`. Both preparation jobs receive the same tag,
+commit, plan SHA-256 and release URL.
 
 The preparation jobs target `TUBS-IVS/matsim-siouxfalls-ptopt/master` and
-`TUBS-IVS/matsim-siouxfalls-cablecar/main`. With the optional read-only `CONSUMER_READ_TOKEN` for the
-private repositories, each job stages only the `scenarios/siouxfalls-2026` gitlink and uploads its
-proposal as `base-update-<repository>`. Without the token, each job reports the target revision and
-skips the private checkout. No proposal is available for a skipped checkout. This workflow only
-prepares updates locally on the runner.
+`TUBS-IVS/matsim-siouxfalls-cablecar/main`. Each job stages only the `scenarios/siouxfalls-2026`
+gitlink and uploads its proposal as `base-update-<repository>`. The jobs fail if
+`CONSUMER_READ_TOKEN` is missing. This token needs read access to both private consumer
+repositories for preparation and final verification. The coordinator uses a GitHub App
+installation token configured through `CONSUMER_APP_ID` and `CONSUMER_APP_PRIVATE_KEY` in the base
+repository. Check existing access before activation, reuse access that meets the documented
+requirements, and arrange any missing access before enabling updates.
 
 The shared JSON output is named `jobs.resolve.outputs.revision`. Each proposal contains `target.json` with
 `base_commit` (the checked-out consumer tip), `previous_commit` (its existing gitlink), `changed`, and the
 shared `revision` field (`tag`, `commit`, `asset_sha256` and `release_url`). `gitlink.patch` is a staged Git diff
-for `base_commit` and is empty when `changed` is false. The local implementation of PR coordination and
-release confirmation is disabled in the workflow. Its check contract, retry behavior and activation
-dependencies are documented in [Verbraucherfreigabe](docs/CONSUMER-UPDATES.md).
+for `base_commit` and is empty when `changed` is false.
+
+In `review` mode, the coordinator opens or reuses a PR wherever the gitlink needs updating and
+checks the required CI jobs for the exact PR head commit. If a consumer already points to the
+release commit, it checks the successful push CI for that consumer's current default-branch commit.
+`review` leaves the merge and release confirmation pending. In `merge` mode, the coordinator
+rechecks both consumers and the release, waits for the required approvals and mergeability, then
+requests each merge with the checked PR head SHA. After verifying both landed gitlinks, the
+confirmation job records the exact pair of consumer commits, the base tag and commit, and the
+plans' SHA-256 on the base release. See [Consumer updates](docs/CONSUMER-UPDATES.md) for activation,
+permissions, required checks and retries.
 
 A publishing workflow must use credentials that trigger release events or explicitly dispatch the
 consumer update workflow with the published tag. GitHub suppresses release-triggered runs when
