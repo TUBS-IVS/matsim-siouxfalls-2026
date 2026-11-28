@@ -7,8 +7,7 @@ Commits auch dann verwenden, wenn sich einer der Anwendungsbranches inzwischen w
 ## Lokale Prüfung unter Windows
 
 Im Basisrepo mit Python ab 3.11, Git und `gh` ausführen. Git und `gh` verwenden die
-vorhandenen Lesezugänge für die privaten Repos. Für eine optionale Anmeldeaufgabe genügt
-der erste Aufruf mit absoluten Pfaden zu `python.exe` und zum Skript im Basisrepo.
+vorhandenen Lesezugänge für die privaten Repos. Die Prüfung wird bei Bedarf per Befehl gestartet.
 
 ```powershell
 python .\scripts\local_consumer_updates.py
@@ -117,8 +116,8 @@ Die Repositoryvariable `CONSUMER_UPDATE_MODE` im Basisrepo steuert alle Jobs.
 Fehlt sie oder enthält sie einen anderen Wert als `review` oder `merge`, läuft kein Job.
 
 1. **Gemeinsame Ausgangsrevision prüfen.** Vor Freigabe der Integrations-PRs je
-   `git ls-tree <Anwendungscommit> -- scenarios/siouxfalls-2026` ausführen. Für `v2026.2`
-   müssen beide Ausgaben auf `0badf159c7f749d7cb7e4c8c930585dc52abc50c` zeigen.
+   `git ls-tree <Anwendungscommit> -- scenarios/siouxfalls-2026` ausführen. Beide Ausgaben müssen dem Commit des gewählten Basis-Tags entsprechen
+   (im Basisrepo für diesen Release mit `git rev-list -n 1 v2026.3` ermitteln).
    Die beiden integrierten Workflows müssen die oben stehenden Namen auf ihren Zielbranches führen.
 2. **Die Betriebsverantwortlichen entscheiden über Tarif, Organisationsregeln und Freigaben.**
    Prüfen, ob der Tarif für die privaten Repos Branchschutz zulässt, ob die App
@@ -144,7 +143,7 @@ Fehlt sie oder enthält sie einen anderen Wert als `review` oder `merge`, läuft
    bereitstellen. Zugriff auf Änderungen an diesem Branch, an Release-Tags und an der
    Betriebsvariable auf die zuständigen Personen beschränken.
 5. **Mit `review` beginnen.** Den Basisworkflow `Sioux Falls consumer updates` vom Standardbranch
-   mit `tag=v2026.2` manuell starten. Wenn die Verbraucher bereits auf dem Ziel stehen, werden ihre
+   mit `tag=v2026.3` manuell starten. Wenn die Verbraucher bereits auf dem Ziel stehen, werden ihre
    Push-Läufe zum aktuellen Standardbranch-Commit geprüft. Andernfalls erstellt oder verwendet der
    Koordinator je einen PR und prüft beide CI-Läufe. `confirm` bleibt übersprungen. Für künftige
    Releases muss der getaggte Stand den Workflow enthalten. Für die erste Freigabe eines

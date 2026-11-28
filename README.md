@@ -23,7 +23,7 @@ requires only Python's standard library to generate. Select a line and direction
 for its ID, scheduled time offset and nearest stop in the other direction. The table lists departures and
 terminal gaps. Gaps over 25 m are marked and cause the generator to exit with status 1 after writing the page.
 
-The README preview shows the road network and schedule shared with [v2026.2](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.2).
+The README preview shows the road network and schedule of [v2026.3](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.3).
 The interactive map reads the network and schedule in your checkout and displays the branch and commit, including
 a note if the scenario directory has local changes. To overlay the pre-edit Line 2 terminal, generate the map
 with `python scripts/bus_line_map.py --before 6441092`. That comparison needs the earlier commit in your clone.
@@ -117,24 +117,21 @@ the `java` command at spaces); see the Windows notes there.
 
 ## Use it in another project
 
-The shared stable base for PT-Opt and Sioux Falls Cable Car is tag `v2026.2`
-(`0badf159c7f749d7cb7e4c8c930585dc52abc50c`). Release 2026.2 is the calibrated state of 2026-10-31 plus the Line 2 south terminal edit of 2026-11-17 (see
-"Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). The mode constants
-are those of 2026.1; a check run with the edited inputs keeps them inside the stop rule (car +0.27, pt -0.28, walk
-+0.01 pp). Release 2026.1 has the inputs before the edit. Include this repository as a **git submodule pinned at the
-tag `v2026.2`**. The pin is the gitlink that `git add` stages after the checkout:
+PT-Opt and Sioux Falls Cable Car use the same [v2026.3 base release](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.3).
+It includes the scenario preparation tools, interactive bus map, calibration figures and the on-demand release check.
+The simulation config and its runtime inputs match v2026.2, including the Line 2 south terminal edit.
+The archived calibration results above and the corresponding equilibrium plans apply to both releases.
+
+To add the base to a project for the first time, run:
 
     git submodule add https://github.com/TUBS-IVS/matsim-siouxfalls-2026.git scenarios/siouxfalls-2026
-    git -C scenarios/siouxfalls-2026 checkout v2026.2
-    git add scenarios/siouxfalls-2026
-    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
 
-A project pinned at `v2026.1` moves to 2026.2 with:
+For both a new and an existing submodule, pin the release and record its exact commit in your project:
 
     git -C scenarios/siouxfalls-2026 fetch --tags
-    git -C scenarios/siouxfalls-2026 checkout v2026.2
+    git -C scenarios/siouxfalls-2026 checkout v2026.3
     git add scenarios/siouxfalls-2026
-    git commit -m "Pin matsim-siouxfalls-2026 at v2026.2"
+    git commit -m "Pin matsim-siouxfalls-2026 at v2026.3"
 
 The scenario inputs and the config are then at `scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/`, seen from
 your project. Your own runner passes that config with
@@ -147,10 +144,10 @@ A consuming runner must register `PtFareConfigGroup` and install `PtFareModule`,
 from the config, as matsim-siouxfalls-cablecar does with the fare of the cable car contrib. Without one of the two,
 every pt trip is free and the calibrated modal split does not hold.
 
-Release v2026.2 has the equilibrium plans of its inputs as an **asset**, to start runs from (`--plans`). It is too
+Release v2026.3 has the equilibrium plans of its inputs as an **asset**, to start runs from (`--plans`). It is too
 large for the repository.
 
-| Asset of v2026.2 | What | Bytes | SHA-256 |
+| Asset of v2026.3 | What | Bytes | SHA-256 |
 |---|---|---|---|
 | `siouxfalls-2026-equilibrium-plans.xml.gz` | Run 000 of the check run `base-case1-v2026.2-check`: the end point with the inputs of 2026.2 and the calibrated constants. Use it as `--plans` for the runs of a study. | 72 777 861 | `a37ac9a8541a3f5a330eaf87bd1da828b3963b79fc61fd20e0c436beb9df1e82` |
 | `SHA256SUMS` | Its sum. | | |
@@ -159,10 +156,9 @@ The assets of v2026.1 belong to the inputs before the Line 2 edit; they stay on 
 `siouxfalls-2026-equilibrium-plans.xml.gz` (72 847 461 bytes, SHA-256
 `c293c35454dbd898499801070a3279eee578806fa76c550413906418d58650eb`) is the warm start of the check run, and its
 `siouxfalls-2026-warm-start-plans.xml.gz` (72 933 178 bytes, SHA-256
-`ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`) the warm start of the calibration study. A
-project that pins v2026.2 uses the equilibrium plans of v2026.2.
+`ab61ca306fe51d7ea3c4041388faf9b7ff4d122d25d796a101ea19ade2062df9`) the warm start of the calibration study. Always download the plans from the release pinned by your study.
 
-Download the two files from the release page of v2026.2 into `scenarios/siouxfalls-2026/`, check them, and run this
+Download the two files from the [v2026.3 release page](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.3) into `scenarios/siouxfalls-2026/`, check them, and run this
 repository's own runner from inside the submodule directory, starting from the equilibrium plans:
 
     cd scenarios/siouxfalls-2026
