@@ -40,9 +40,13 @@ public final class BuildSiouxFallsOsmFacilities {
     }
 
     public static void main(String[] args) {
-        Path out = outputDirectory(args);
-        requireFile(OSM_NETWORK, "generate the S2 network (S2 plan)");
-        Network network = NetworkUtils.readNetwork(OSM_NETWORK.toString());
+        write(OSM_NETWORK, outputDirectory(args));
+    }
+
+    /** Attaches the 2014 facilities to the supplied OSM network. */
+    public static void write(Path networkFile, Path out) {
+        requireFile(networkFile, "generate the S2 network (S2 plan)");
+        Network network = NetworkUtils.readNetwork(networkFile.toString());
         ActivityFacilities facilities = build(network);
 
         Map<String, Long> byType = new TreeMap<>();
@@ -64,7 +68,7 @@ public final class BuildSiouxFallsOsmFacilities {
                 .put("generator", BuildSiouxFallsOsmFacilities.class.getName())
                 .put("crs", "EPSG:26914")
                 .put("facilities_2014", slash(FACILITIES_2014)).put("facilities_2014_sha256", Sha256.ofFile(FACILITIES_2014))
-                .put("osm_network", slash(OSM_NETWORK)).put("osm_network_sha256", Sha256.ofFile(OSM_NETWORK))
+                .put("osm_network", slash(networkFile)).put("osm_network_sha256", Sha256.ofFile(networkFile))
                 .put("rule", "exactly nearest link among the links that allow car and are not of an excluded road type; "
                         + "ties: facility on the link's right, then smaller id")
                 .put("excluded_road_types", String.join(",", FacilityLinks.EXCLUDED_ROAD_TYPES.stream().sorted().toList()))

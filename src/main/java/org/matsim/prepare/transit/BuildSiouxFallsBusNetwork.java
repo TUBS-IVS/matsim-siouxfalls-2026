@@ -46,12 +46,16 @@ public final class BuildSiouxFallsBusNetwork {
     }
 
     public static void main(String[] args) {
-        Path out = outputDirectory(args);
-        BusNetworkBuilder.Result result = build();
+        write(S1_NETWORK, outputDirectory(args));
+    }
+
+    /** Maps the 2014 bus service to the supplied road network. */
+    public static void write(Path roadNetwork, Path out) {
+        BusNetworkBuilder.Result result = build(roadNetwork);
 
         Provenance provenance = new Provenance()
                 .put("generator", BuildSiouxFallsBusNetwork.class.getName())
-                .put("s1_network", slash(S1_NETWORK)).put("s1_network_sha256", Sha256.ofFile(S1_NETWORK))
+                .put("s1_network", slash(roadNetwork)).put("s1_network_sha256", Sha256.ofFile(roadNetwork))
                 .put("network_2014", slash(NETWORK_2014)).put("network_2014_sha256", Sha256.ofFile(NETWORK_2014))
                 .put("schedule_2014", slash(SCHEDULE_2014)).put("schedule_2014_sha256", Sha256.ofFile(SCHEDULE_2014))
                 .put("bus_road_types", String.join(",", new TreeSet<>(BusRoutingNetwork.MAIN_ROAD_TYPES)))
@@ -107,12 +111,12 @@ public final class BuildSiouxFallsBusNetwork {
         System.out.print(provenance.toText());
     }
 
-    /** Builds from the committed inputs (S1 network, 2014 network and schedule) with the Sioux Falls corridor overrides. */
-    static BusNetworkBuilder.Result build() {
-        requireFile(S1_NETWORK, "generate the S1 network (S1 plan, Task 7)");
+    /** Maps the committed 2014 service to the road network with the Sioux Falls corridor overrides. */
+    static BusNetworkBuilder.Result build(Path roadNetwork) {
+        requireFile(roadNetwork, "generate the S1 network (S1 plan, Task 7)");
         requireFile(NETWORK_2014, "run scripts/fetch-scenario.ps1");
         requireFile(SCHEDULE_2014, "run scripts/fetch-scenario.ps1");
-        Network osm = NetworkUtils.readNetwork(S1_NETWORK.toString());
+        Network osm = NetworkUtils.readNetwork(roadNetwork.toString());
         Network network2014 = NetworkUtils.readNetwork(NETWORK_2014.toString());
         return BusNetworkBuilder.build(osm, network2014, readSchedule(SCHEDULE_2014), CorridorOverrides.SIOUX_FALLS);
     }

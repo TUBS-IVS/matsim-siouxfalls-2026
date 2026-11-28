@@ -18,7 +18,7 @@ class SiouxFallsBusNetworkRebuildTest {
         Map<String, String> p = Provenance.parse(Files.readString(
                 BuildSiouxFallsBusNetwork.S1_NETWORK.resolveSibling(BuildSiouxFallsBusNetwork.PROVENANCE_FILE)));
         assertEquals(p.get("s1_network_sha256"), Sha256.ofFile(BuildSiouxFallsBusNetwork.S1_NETWORK));
-        BusNetworkBuilder.Result rebuilt = BuildSiouxFallsBusNetwork.build();
+        BusNetworkBuilder.Result rebuilt = BuildSiouxFallsBusNetwork.build(BuildSiouxFallsBusNetwork.S1_NETWORK);
         assertEquals(p.get("network_fingerprint_sha256"), NetworkFingerprint.of(rebuilt.network()),
                 "the generator no longer reproduces network.xml.gz: regenerate (S2 plan, Task 8) or fix the regression");
         assertEquals(p.get("schedule_fingerprint_sha256"), ScheduleFingerprint.of(rebuilt.schedule()),

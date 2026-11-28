@@ -46,7 +46,7 @@ class SiouxFallsBusNetworkTest {
 
     @BeforeAll
     static void load() {
-        BusNetworkBuilder.Result rebuilt = BuildSiouxFallsBusNetwork.build();
+        BusNetworkBuilder.Result rebuilt = BuildSiouxFallsBusNetwork.build(BuildSiouxFallsBusNetwork.S1_NETWORK);
         network = rebuilt.network();
         schedule = rebuilt.schedule();
         network2014 = NetworkUtils.readNetwork(BuildSiouxFallsBusNetwork.NETWORK_2014.toString());

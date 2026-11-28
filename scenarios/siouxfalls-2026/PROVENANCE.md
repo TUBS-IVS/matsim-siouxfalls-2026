@@ -34,6 +34,45 @@ generator names at the time of the original build.
   [`transit.provenance.txt`](transit.provenance.txt). The bus rebuild test checks the network
   and timetable fingerprints recorded there before the Line 2 terminal extension.
 
+## Rebuild the base inputs
+
+Run these commands from the repository root with PowerShell, JDK 25, Git and Python 3.
+Choose an empty or new output directory. Both fetch scripts verify the source checksums and reuse
+local files. For the dated OSM extract, the archive location is described above.
+
+```powershell
+./scripts/fetch-scenario.ps1
+./scripts/fetch-osm.ps1
+./mvnw.cmd -B -Prunner -DskipTests package
+$runner = (Get-Item "target/matsim-siouxfalls-2026-*-runner.jar").FullName
+$out = "target/rebuilt-base"
+java -Xmx5g "-Dmatsim.preferLocalDtds=true" -cp $runner org.matsim.prepare.RebuildSiouxFalls2026 $out
+python scripts/check_rebuilt_inputs.py $out 0badf159c7f749d7cb7e4c8c930585dc52abc50c
+```
+
+The builder writes the OSM road network and the mapped 2014 bus service under
+`intermediate/`. It assigns facilities to that generated network, then runs
+`ExtendRouteToTerminal` on the intermediate network and schedule. MATSim validates the
+extended schedule before writing the final files. The 2014 population supplies the initial
+plans. The generated `vehicles.xml` defines the car type for QSim. The 2014 fleet is copied to
+`Siouxfalls_vehicles.xml` and supplies the buses referenced by the departures. The builder
+copies the versioned `config.xml` with its calibrated parameters. Equilibrium plans from the
+calibration run are distributed as a separate release asset.
+
+The comparison reads the seven runtime input files from Git at the supplied revision
+(here the commit of v2026.2). It compares SHA-256 over the complete XML after decompression
+and CRLF normalization. This covers all link attributes, stop coordinates and link references,
+ordered route paths, offsets, departures, vehicle assignments and types, facility activity
+options, and every person's plans and activities. A missing or different file gives a nonzero
+exit status.
+
+The migration rebuild matched v2026.2 on all seven files. The network had 6,940 nodes and
+17,445 links. The schedule contained 134 stops, 10 routes and 2,040 departures, each assigned
+its own bus. The terminal validator reported zero errors and zero warnings after extending
+`Line2_r` by 306.9 m to `65_1_r`. The demand covered 24,718 facilities and 84,110 persons with
+252,330 activities. Comparing the same rebuild to the revision before the terminal edit
+(`6441092`) detected differences in exactly the network and schedule.
+
 ## Files
 
 SHA-256 of the file content with LF line ends (the git blob). The copies equal the source except `config.xml`,

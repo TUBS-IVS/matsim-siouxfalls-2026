@@ -9,6 +9,7 @@ the replanning of matsim-berlin v7.1.
 - Calibration target: the modal split of Chakirov & Fourie (2014), Tab. 10, Case 1 (car 63.9 %, pt 26.4 %,
   walk 9.7 %).
 - Where the inputs come from and what was changed: [`scenarios/siouxfalls-2026/PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md).
+- [Rebuild the base inputs and compare them to a release](scenarios/siouxfalls-2026/PROVENANCE.md#rebuild-the-base-inputs).
 
 ## Calibration status
 
