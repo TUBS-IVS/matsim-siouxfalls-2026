@@ -43,6 +43,13 @@ public final class PrepareOsmWarmStart {
         if (!Files.isRegularFile(options.in())) {
             throw new IllegalStateException("Plans not found: " + options.in().toAbsolutePath());
         }
+        try {
+            if (Files.exists(options.out()) && Files.isSameFile(options.in(), options.out())) {
+                throw new IllegalArgumentException("Warm-start output must differ from the input plans: " + options.in());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not compare input and output paths", e);
+        }
         Population population = PopulationUtils.readPopulation(options.in().toString());
         OsmWarmStartPlans.Summary summary = OsmWarmStartPlans.prepare(population);
         OsmWarmStartPlans.Leftovers leftovers = OsmWarmStartPlans.leftovers(population);
