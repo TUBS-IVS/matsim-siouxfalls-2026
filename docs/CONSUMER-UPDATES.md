@@ -4,6 +4,39 @@ Der Bestätigungsvermerk in der Basisveröffentlichung nennt die zwei gemeinsam 
 den Basistag, den Basiscommit und die SHA-256 der Gleichgewichtspläne. Vergleichsläufe können diese
 Commits auch dann verwenden, wenn sich einer der Anwendungsbranches inzwischen weiterbewegt hat.
 
+## Lokale Prüfung unter Windows
+
+Im Basisrepo mit Python ab 3.11, Git und `gh` ausführen. Git und `gh` verwenden die
+vorhandenen Lesezugänge für die privaten Repos. Für eine optionale Anmeldeaufgabe genügt
+der erste Aufruf mit absoluten Pfaden zu `python.exe` und zum Skript im Basisrepo.
+
+```powershell
+python .\scripts\local_consumer_updates.py
+python .\scripts\local_consumer_updates.py --prepare .\consumer-proposals
+```
+
+Die Prüfung löst den Tag des jüngsten veröffentlichten stabilen Releases bis zum vollständigen
+Commit auf. Sie lädt `SHA256SUMS`, vergleicht den darin angegebenen Hash der Gleichgewichtspläne
+mit dem Hash aus den GitHub-Assetmetadaten und liest die Gitlinks am jeweiligen aktuellen
+Standardbranch-Commit von PT-Opt und Cable Car. Die kompakte Ausgabe nennt das Release,
+den Prüfmodus und pro Anwendung Standardbranch, Anwendungscommit und Gitlink.
+
+| Exitcode | Ausgabe und Bedeutung |
+| --- | --- |
+| `0` | `UP_TO_DATE`. Beide Gitlinks zeigen auf den Releasecommit. |
+| `3` | `UPDATE_AVAILABLE` im Lesemodus oder `PATCHES_PREPARED` nach lokaler Vorbereitung. Die Zeilen mit `UPDATE` nennen die betroffenen Anwendungen. |
+| `1` | `ERROR`. Die Abfrage, Prüfung oder Vorbereitung ist fehlgeschlagen. |
+| `2` | Ungültiger Kommandozeilenaufruf. |
+
+Bei einer Abweichung lädt `--prepare` die gesamte Plandatei und prüft deren SHA-256.
+Anschließend enthält das neu angelegte Ausgabeverzeichnis für jede abweichende Anwendung
+ein Verzeichnis `base-update-<repository>` mit `gitlink.patch` und `target.json`.
+Zum Prüfen im Anwendungsrepo den in `target.json` genannten `base_commit` auschecken,
+mit `git rev-parse HEAD` bestätigen und `git apply --cached --check <Pfad-zum-Patch>`
+bei sauberem Index ausführen. Bei einem inzwischen geänderten Standardbranch die Vorschläge
+neu erzeugen. Die CLI liest von GitHub und schreibt die Vorschläge ausschließlich lokal.
+Für den Merge gelten die unten dokumentierten Prüfungen.
+
 ## Übergabe von der Vorbereitung an F3
 
 Der Workflow serialisiert Veröffentlichungen und manuelle Wiederanläufe in einer gemeinsamen Warteschlange.
