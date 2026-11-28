@@ -25,7 +25,7 @@ class FixtureAPI(GitHub):
         self.notes = "Existing release notes."
         self.edits = 0
         self.ci = {}
-        self.disabled_auto_merge = None
+        self.repository_policy = {"allow_auto_merge": False, "allow_merge_commit": True}
         self.fault = lambda repo, endpoint: None
 
     def current(self, repo, revision):
@@ -46,8 +46,7 @@ class FixtureAPI(GitHub):
             return {}
         remote, branch = self.remotes[repository]
         if path == "" and method == "GET":
-            return {"default_branch": branch, "allow_auto_merge": repository != self.disabled_auto_merge,
-                    "allow_merge_commit": True}
+            return {"default_branch": branch, **self.repository_policy}
         if path == f"branches/{branch}" and method == "GET":
             return {"protected": True}
         if path == "pulls" and method == "GET":
@@ -195,6 +194,14 @@ def test_red_or_invalid_required_check_holds_both_prs(dist, state):
 
 
 def test_retry_after_first_merge_reuses_second_pr(dist):
+    # Two review deliveries and a later merge delivery must share the same checked PR heads.
+    assert dist.run(merge=False) is None
+    heads = {c.repository: c.tip("base-update/v2026.2") for c in dist.consumers}
+    dist.prepare()
+    assert dist.run(merge=False) is None
+    assert len(dist.api.created) == 2 and not dist.api.merges and not dist.api.edits
+    assert heads == {c.repository: c.tip("base-update/v2026.2") for c in dist.consumers}
+
     def interrupt(repo, endpoint):
         if repo == "fixture/cablecar" and endpoint.endswith("/merge"):
             raise RuntimeError("interrupted")
@@ -204,9 +211,14 @@ def test_retry_after_first_merge_reuses_second_pr(dist):
         dist.run()
     assert dist.api.merges == ["fixture/ptopt"]
     assert dist.api.edits == 0
+    first, second = dist.consumers
+    landed = first.tip(first.branch)
+    assert first.gitlink(landed, BASE) == COMMIT
+    assert second.gitlink(second.tip(second.branch), BASE) == OLD_COMMIT
     dist.api.fault = lambda *_: None
     dist.prepare()
     pair = dist.run()
+    assert pair[first.repository] == landed and dist.api.edits == 0
     dist.confirm(pair)
     assert dist.api.merges == dist.api.created == ["fixture/ptopt", "fixture/cablecar"]
     assert dist.api.edits == 1
@@ -261,11 +273,15 @@ def test_superseded_or_changed_while_waiting(dist, change):
     assert not dist.api.merges and dist.api.edits == 0
 
 
-def test_late_delivery_does_nothing(dist):
-    dist.api.revision["tag"] = "v2026.3"
+def test_late_delivery_does_nothing(tmp_path, monkeypatch):
+    dist = Distribution(tmp_path, monkeypatch, [COMMIT, COMMIT])
+    tips = [c.tip(c.branch) for c in dist.consumers]
+    old = {"tag": "v2026.1", "commit": OLD_COMMIT, "asset_sha256": "1" * 64,
+           "release_url": "https://example.invalid/test-release/v2026.1"}
     with pytest.raises(ValueError, match="release changed"):
-        dist.run()
-    assert not dist.api.created and not dist.api.merges
+        coordinate(dist.api, dist.consumers, dist.artifacts, BASE, old, merge=True)
+    assert not dist.api.created and not dist.api.merges and not dist.api.edits
+    assert tips == [c.tip(c.branch) for c in dist.consumers]
 
 
 def test_confirmation_reads_actual_gitlinks(tmp_path, monkeypatch):
@@ -317,10 +333,19 @@ def test_review_checks_both_prs_without_merging_or_confirming(dist):
 
 
 def test_merge_requires_repository_settings_before_opening_prs(dist):
-    dist.api.disabled_auto_merge = "fixture/cablecar"
-    with pytest.raises(ValueError, match="fixture/cablecar.*auto-merge"):
+    dist.api.repository_policy["allow_merge_commit"] = False
+    with pytest.raises(ValueError, match="fixture/ptopt.*merge commits"):
         dist.run()
     assert dist.api.created == [] and dist.api.merges == []
+
+
+def test_separately_armed_pull_cannot_enter_coordinated_merge(dist):
+    dist.api.repository_policy["allow_auto_merge"] = True
+    assert dist.run(merge=False) is None
+    dist.api.pulls["fixture/cablecar"]["auto_merge"] = {"merge_method": "merge"}
+    with pytest.raises(ValueError, match="separately armed auto-merge"):
+        dist.run()
+    assert not dist.api.merges and not dist.api.edits
 
 
 def test_jobs_must_come_from_the_completed_workflow_attempt(dist):

@@ -94,8 +94,8 @@ class GitHub:
         repository = self.api(consumer.repository, "")
         if repository["default_branch"] != consumer.branch:
             raise ValueError(f"{consumer.repository}: unexpected default branch")
-        if not repository["allow_auto_merge"] or not repository["allow_merge_commit"]:
-            raise ValueError(f"{consumer.repository}: auto-merge and merge commits must both be allowed")
+        if not repository["allow_merge_commit"]:
+            raise ValueError(f"{consumer.repository}: merge commits must be allowed")
         branch = self.api(consumer.repository, f"branches/{consumer.branch}")
         if not branch["protected"]:
             raise ValueError(f"{consumer.repository}/{consumer.branch}: branch protection is required")

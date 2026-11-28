@@ -88,7 +88,7 @@ Fehlt sie oder enthält sie einen anderen Wert als `review` oder `merge`, läuft
    müssen beide Ausgaben auf `0badf159c7f749d7cb7e4c8c930585dc52abc50c` zeigen.
    Die beiden integrierten Workflows müssen die oben stehenden Namen auf ihren Zielbranches führen.
 2. **Die Betriebsverantwortlichen entscheiden über Tarif, Organisationsregeln und Freigaben.**
-   Prüfen, ob der Tarif für die privaten Repos Branchschutz und Auto-Merge zulässt, ob die App
+   Prüfen, ob der Tarif für die privaten Repos Branchschutz zulässt, ob die App
    installiert werden darf und ob Organisationsregeln oder CODEOWNERS menschliche Freigaben
    erzwingen. Bei vorgeschriebenem menschlichem Merge oder ungeklärter Freigaberegel bleibt
    der Betrieb in `review`. Entscheidet die Organisation, dass ein menschlich freigegebener
@@ -97,15 +97,17 @@ Fehlt sie oder enthält sie einen anderen Wert als `review` oder `merge`, läuft
    Cable Car `main` PRs und jeweils genau die zwei oben genannten Mindestchecks verlangen,
    mit GitHub Actions als erwarteter Quelle und aktuellen PR-Branches. Weitere bestehende
    Pflichtchecks und Reviews gelten weiter. Für die App weder Bypass noch direkten Push auf
-   den Standardbranch erlauben. In beiden Repos `Allow auto-merge` und Merge-Commits
-   zulassen. Eine verpflichtende Merge Queue oder lineare Historie erfordert eine andere
-   Betriebsfreigabe und bleibt hier bei `review`. Der Koordinator prüft Standardbranch,
-   Branchschutz und beide Merge-Einstellungen. Die konkreten Pflichtchecks und die
+   den Standardbranch erlauben. Beide Repos müssen Merge-Commits zulassen. Die
+   Repositoryoption `Allow auto-merge` kann ausgeschaltet bleiben. Eine verpflichtende Merge Queue
+   oder lineare Historie erfordert eine andere Betriebsfreigabe und bleibt hier bei `review`.
+   Der Koordinator prüft Standardbranch,
+   Branchschutz und die Zulassung von Merge-Commits. Die konkreten Pflichtchecks und die
    effektiven Regeln müssen die Verantwortlichen separat kontrollieren.
-   [GitHub zu geschützten Branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) ·
-   [GitHub zur Repositoryeinstellung für Auto-Merge](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)
-4. **Nach Genehmigung die App und Lesezugänge einrichten.** Die in der Tabelle genannten
-   Zugangsdaten hinterlegen. Die Basisworkflows für manuelle Läufe vom Standardbranch aus
+   [GitHub zu geschützten Branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+4. **Vorhandene Zugänge prüfen.** Die zuständigen Personen prüfen, ob die App installiert ist
+   und welche Lesezugänge den Umfang in der Tabelle bereits abdecken. Bestätigte Zugänge weiterverwenden
+   und nur fehlende Rechte oder Zugangsdaten nach Genehmigung ergänzen.
+   Die Basisworkflows für manuelle Läufe vom Standardbranch aus
    bereitstellen. Zugriff auf Änderungen an diesem Branch, an Release-Tags und an der
    Betriebsvariable auf die zuständigen Personen beschränken.
 5. **Mit `review` beginnen.** Den Basisworkflow `Sioux Falls consumer updates` vom Standardbranch
