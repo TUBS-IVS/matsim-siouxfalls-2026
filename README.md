@@ -1,49 +1,59 @@
-# Sioux Falls 2026: MATSim base scenario
+# Sioux Falls 2026 — MATSim base scenario
 
-The Sioux Falls 2026 scenario is a MATSim scenario of Sioux Falls, South Dakota (USA). It is the enriched Sioux Falls
-scenario of Chakirov & Fourie (2014): 84 110 persons with home, work and secondary activities, the modes car, pt
-(buses on 10 transit routes) and walk. Here it runs on a road network from OpenStreetMap, with the VSP defaults of MATSim 2026.0 and
-the replanning of matsim-berlin v7.1.
+[![Geographic map of the five Sioux Falls bus lines and their scheduled stops over the simulated road network, with a 1 km scale](docs/img/siouxfalls-bus-network.png)](#open-the-interactive-bus-map)
 
-- Prices: car 0.15 USD per km; pt 1.50 USD per trip, whatever the number of transfers.
-- Calibration target: the modal split of Chakirov & Fourie (2014), Tab. 10, Case 1 (car 63.9 %, pt 26.4 %,
-  walk 9.7 %).
-- Where the inputs come from and what was changed: [`scenarios/siouxfalls-2026/PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md).
-- [Rebuild the base inputs and compare them to a release](scenarios/siouxfalls-2026/PROVENANCE.md#rebuild-the-base-inputs).
+This MATSim scenario models **84,110 people** in Sioux Falls, South Dakota, with home, work and secondary
+activities and trips by car, bus or on foot. Its five bus lines run in both directions. The scenario combines
+demand from Chakirov & Fourie (2014), an OpenStreetMap road network, the VSP defaults of MATSim 2026.0 and
+replanning from matsim-berlin v7.1. The modeled car cost is USD 0.15/km, and the bus fare is USD 1.50 per trip.
 
-## Calibration status
+[Open the interactive bus map](#open-the-interactive-bus-map) · [Run the scenario](#run-it) ·
+[Calibration results](#calibration-status) · [Pin the base in another project](#use-it-in-another-project)
 
-The scenario is **calibrated** (2026-10-31): with the constants car -0.22240436289719825, pt 0.05097606377624597 and
-walk 0 in `config.xml`, the simulated modal split is car 64.3 %, pt 26.0 %, walk 9.8 %, each within 0.5 pp of the
-target. Method, runs, repeat run and limits: [`docs/CALIBRATION-RESULTS.md`](docs/CALIBRATION-RESULTS.md).
+## Open the interactive bus map
 
-The network and the transit schedule changed after the calibration: Line 2 got a shared south terminal (2026-11-17,
-see "Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). A check run with
-the edited inputs and the same constants (2026-11-17, one seed) ends at car 64.2 %, pt 26.1 %, walk 9.7 %, each
-within 0.5 pp of the target (largest error pt -0.28 pp), so the constants were kept; see "Check run with the Line 2
-edit" in the calibration results.
+From the repository root, run this command with **Python 3.10 or later**.
 
-## Four projects
+```sh
+python scripts/bus_line_map.py
+```
 
-| Repository | Content |
-|---|---|
-| `matsim-siouxfalls-2026` (this one) | The base scenario: inputs, config, runner, calibration. No extensions. |
-| `matsim-cablecar` | The MATSim cable car module and a grid example. |
-| `matsim-siouxfalls-cablecar` | A cable car in Sioux Falls: this base plus `matsim-cablecar`. |
-| `matsim-siouxfalls-ptopt` | Optimisation of the Sioux Falls pt network with feeders; it will build on this base. |
+Open the generated `target/bus-line-map.html` from your file manager or browser. The page runs offline and
+requires only Python's standard library to generate. Select a line and direction, zoom or pan, and click a stop
+for its ID, scheduled time offset and nearest stop in the other direction. The table lists departures and
+terminal gaps. Gaps over 25 m are marked and cause the generator to exit with status 1 after writing the page.
+
+The README preview shows the road network and schedule shared with [v2026.2](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.2).
+The interactive map reads the network and schedule in your checkout and displays the branch and commit, including
+a note if the scenario directory has local changes. To overlay the pre-edit Line 2 terminal, generate the map
+with `python scripts/bus_line_map.py --before 6441092`. That comparison needs the earlier commit in your clone.
+The [input provenance](scenarios/siouxfalls-2026/PROVENANCE.md) identifies the network and schedule sources and
+explains how to rebuild the inputs and verify them against a release.
 
 ## Run it
 
-You need JDK 25 (on Windows, `. .\scripts\env.ps1` selects it for the current PowerShell session).
+Use **JDK 25** and run the commands from the repository root. This smoke run uses 5% of the population and runs
+iterations 0 and 1. It writes the results to `output/readme-smoke`.
 
-    ./mvnw -B -Prunner -DskipTests package
-    java -Xmx8g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/run1 --iterations 500
+**macOS or Linux**
 
-A quick test run (5 % of the persons, 2 iterations, under a minute):
+```sh
+./mvnw -B -Prunner -DskipTests clean package
+java -Dmatsim.preferLocalDtds=true -Xmx6g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/readme-smoke --iterations 1 --sample 0.05
+```
 
-    java -Xmx6g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/test --iterations 1 --sample 0.05
+**Windows PowerShell**
 
-From an IDE, run the main class `org.matsim.run.RunSiouxFalls2026` with the same arguments.
+```powershell
+. .\scripts\env.ps1
+.\mvnw.cmd -B -Prunner -DskipTests clean package
+$runner = (Get-Item target/matsim-siouxfalls-2026-*-runner.jar).FullName
+java '-Dmatsim.preferLocalDtds=true' -Xmx6g -jar $runner run --output output/readme-smoke --iterations 1 --sample 0.05
+```
+
+For a full run, omit `--sample` and `--iterations` to use the configuration defaults (100% and last iteration 500),
+use `-Xmx8g`, and choose a separate `--output` directory. From an IDE, run
+`org.matsim.run.RunSiouxFalls2026` with the same scenario arguments.
 
 ### Options
 
@@ -77,7 +87,7 @@ slope 0 and intercept 1.50 USD, so every pt trip costs 1.50 USD, charged once wh
 
 To check a run, count the fare events against the pt trips:
 
-    python scripts/check_pt_fare.py output/test
+    python scripts/check_pt_fare.py output/readme-smoke
 
 It prints the pt trips (`output_trips.csv.gz`, `main_mode` pt), the number and sum of the `pt fare` money events
 (`output_events.xml.gz`) and the ratios. A run should show about 1.0 fare events per pt trip (trips the router answered with a direct walk pay nothing) and -1.50 USD per fare event. The same
@@ -85,16 +95,19 @@ script reads the output of a run with the older fare of the cable car module (sa
 compared. Note that the cable car module charged at the first boarding and the vsp module charges at the end of the
 trip: a trip still running at the end of the simulation paid before and does not pay now.
 
-## See the bus lines
+## Calibration status
 
-    python scripts/bus_line_map.py                     # writes target/bus-line-map.html
-    python scripts/bus_line_map.py --before 6441092    # also draws the directions that changed since that commit
+The v2026.2 check run ended at **64.17% car, 26.14% bus and 9.69% walk** after 500 iterations with one seed.
+All three differences from the Chakirov & Fourie (2014) Table 10, Case 1 targets are within **±0.50 percentage
+points**, the shaded range in the chart.
 
-The page (open it in a browser) draws every bus line in both directions on the network, with its stops and the gap
-between the last stop of one direction and the first stop of the other, and marks a gap over 25 m (the limit of
-`SiouxFallsInputsTest`). With `--before REV` it overlays each direction as it was at `REV` where its stops or links
-differ, for example the Line 2 south terminal before the edit of 2026-11-17. Look at it after every change of the
-network or the schedule.
+![Mode shares compared with the Case 1 targets: car +0.27, bus −0.28 and walk +0.01 percentage points. All are inside the ±0.50 percentage point tolerance.](docs/img/siouxfalls-calibration-check.png)
+
+The original calibration study ran in `matsim-cablecar`. A repeat run in this repository used the VSP fare.
+A subsequent check after the Line 2 south terminal edit kept the same calibrated constants in `config.xml`.
+See the [calibration method and results](docs/CALIBRATION-RESULTS.md) and the
+[archived v2026.2 check data](docs/calibration-data/base-case1-v2026.2-check/).
+To regenerate both README figures, install Matplotlib and run `python scripts/readme_figures.py` from the repository root.
 
 ## Calibrate it
 
@@ -104,7 +117,8 @@ the `java` command at spaces); see the Windows notes there.
 
 ## Use it in another project
 
-Release 2026.2 is the calibrated state of 2026-10-31 plus the Line 2 south terminal edit of 2026-11-17 (see
+The shared stable base for PT-Opt and Sioux Falls Cable Car is tag `v2026.2`
+(`0badf159c7f749d7cb7e4c8c930585dc52abc50c`). Release 2026.2 is the calibrated state of 2026-10-31 plus the Line 2 south terminal edit of 2026-11-17 (see
 "Edit: Line 2 south terminal" in [`PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md)). The mode constants
 are those of 2026.1; a check run with the edited inputs keeps them inside the stop rule (car +0.27, pt -0.28, walk
 +0.01 pp). Release 2026.1 has the inputs before the edit. Include this repository as a **git submodule pinned at the
@@ -201,6 +215,15 @@ permissions, required checks and retries.
 A publishing workflow must use credentials that trigger release events or explicitly dispatch the
 consumer update workflow with the published tag. GitHub suppresses release-triggered runs when
 the default `GITHUB_TOKEN` publishes the release. [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+
+## Four projects
+
+| Repository | Content |
+|---|---|
+| `matsim-siouxfalls-2026` (this one) | The base scenario: inputs, config, runner, calibration. No extensions. |
+| `matsim-cablecar` | The MATSim cable car module and a grid example. |
+| `matsim-siouxfalls-cablecar` | A cable car in Sioux Falls: this base plus `matsim-cablecar`. |
+| `matsim-siouxfalls-ptopt` | Optimisation of the Sioux Falls pt network with feeders; it will build on this base. |
 
 ## Tests
 
