@@ -17,8 +17,8 @@ SUMS_ASSET = "SHA256SUMS"
 PLAN_CHECKSUM = re.compile(rf"([0-9a-fA-F]{{64}}) [ *]{re.escape(PLAN_ASSET)}")
 
 
-def select_release(releases, requested_tag):
-    if not TAG.fullmatch(requested_tag):
+def select_release(releases, requested_tag=None):
+    if requested_tag is not None and not TAG.fullmatch(requested_tag):
         raise ValueError(f"Invalid release tag: {requested_tag!r}")
 
     stable = {
@@ -29,10 +29,12 @@ def select_release(releases, requested_tag):
         and release["prerelease"] is False
         and release["published_at"]
     }
-    if requested_tag not in stable:
+    if requested_tag is not None and requested_tag not in stable:
         raise ValueError(f"{requested_tag} is not a published stable release")
+    if not stable:
+        raise ValueError("No published stable release")
     newest = max(stable, key=lambda tag: tuple(map(int, TAG.fullmatch(tag).groups())))
-    if requested_tag != newest:
+    if requested_tag is not None and requested_tag != newest:
         raise ValueError(f"{requested_tag} was superseded by {newest}")
     return stable[newest]
 
@@ -58,16 +60,15 @@ def uploaded_asset(release, name):
     matches = [asset for asset in release["assets"] if asset["name"] == name]
     if len(matches) != 1 or matches[0]["state"] != "uploaded":
         raise ValueError(f"{release['tag_name']} must have exactly one uploaded asset named {name}")
-    return matches[0]["id"]
+    return matches[0]
 
 
-def verify_assets(release, download):
-    sums_id = uploaded_asset(release, SUMS_ASSET)
-    plans_id = uploaded_asset(release, PLAN_ASSET)
+def verify_assets(release, download, *, metadata_only=False):
+    sums_asset = uploaded_asset(release, SUMS_ASSET)
+    plans_asset = uploaded_asset(release, PLAN_ASSET)
     with TemporaryDirectory() as directory:
         sums = Path(directory, SUMS_ASSET)
-        plans = Path(directory, PLAN_ASSET)
-        download(f"releases/assets/{sums_id}", sums)
+        download(f"releases/assets/{sums_asset['id']}", sums)
         entries = []
         for line in sums.read_text(encoding="utf-8").splitlines():
             fields = line.split(maxsplit=1)
@@ -78,7 +79,13 @@ def verify_assets(release, download):
             raise ValueError(f"{SUMS_ASSET} must contain exactly one valid SHA-256 for {PLAN_ASSET}")
         expected = match[1].lower()
 
-        download(f"releases/assets/{plans_id}", plans)
+        if metadata_only:
+            if plans_asset.get("digest") != f"sha256:{expected}":
+                raise ValueError(f"GitHub SHA-256 for {PLAN_ASSET} is missing or disagrees with {SUMS_ASSET}")
+            return expected
+
+        plans = Path(directory, PLAN_ASSET)
+        download(f"releases/assets/{plans_asset['id']}", plans)
         with plans.open("rb") as stream:
             actual = hashlib.file_digest(stream, "sha256").hexdigest()
         if actual != expected:
@@ -86,15 +93,22 @@ def verify_assets(release, download):
         return actual
 
 
-def resolve_revision(requested_tag, api, download):
+def find_release(api, requested_tag=None):
     pages = api("releases?per_page=100", paginate=True)
-    release = select_release((release for page in pages for release in page), requested_tag)
+    return select_release((release for page in pages for release in page), requested_tag)
+
+
+def release_revision(release, api, download, *, metadata_only=False):
     return {
         "tag": release["tag_name"],
         "commit": resolve_tag(release["tag_name"], api),
-        "asset_sha256": verify_assets(release, download),
+        "asset_sha256": verify_assets(release, download, metadata_only=metadata_only),
         "release_url": release["html_url"],
     }
+
+
+def resolve_revision(requested_tag, api, download):
+    return release_revision(find_release(api, requested_tag), api, download)
 
 
 def prepare_consumer(checkout, repository, revision):
@@ -125,7 +139,7 @@ def prepare_consumer(checkout, repository, revision):
     }
 
 
-def resolve_from_github(repository, tag, *, token=None):
+def github_release_reader(repository, *, token=None):
     env = {**os.environ, "GH_TOKEN": token} if token else None
 
     def api(endpoint, *, paginate=False):
@@ -143,7 +157,11 @@ def resolve_from_github(repository, tag, *, token=None):
                 check=True,
             )
 
-    return resolve_revision(tag, api, download)
+    return api, download
+
+
+def resolve_from_github(repository, tag, *, token=None):
+    return resolve_revision(tag, *github_release_reader(repository, token=token))
 
 
 def main():
