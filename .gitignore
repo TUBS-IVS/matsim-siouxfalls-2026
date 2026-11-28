@@ -9,3 +9,6 @@ __pycache__/
 # calibration studies and the Python environment of scripts/calibration
 /calibration/
 /.venv/
+
+# Local copy of the pinned Geofabrik extract
+/scenarios/siouxfalls-2026/osm/

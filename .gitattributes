@@ -2,3 +2,6 @@
 mvnw text eol=lf
 *.cmd text eol=crlf
 *.gz binary
+
+# The 2014 source checksums cover the upstream bytes, including line endings.
+/scenarios/siouxfalls-2014/* -text -whitespace
