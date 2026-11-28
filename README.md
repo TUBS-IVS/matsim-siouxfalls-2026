@@ -9,6 +9,7 @@ the replanning of matsim-berlin v7.1.
 - Calibration target: the modal split of Chakirov & Fourie (2014), Tab. 10, Case 1 (car 63.9 %, pt 26.4 %,
   walk 9.7 %).
 - Where the inputs come from and what was changed: [`scenarios/siouxfalls-2026/PROVENANCE.md`](scenarios/siouxfalls-2026/PROVENANCE.md).
+- [Rebuild the base inputs and compare them to a release](scenarios/siouxfalls-2026/PROVENANCE.md#rebuild-the-base-inputs).
 
 ## Calibration status
 
@@ -154,6 +155,52 @@ repository's own runner from inside the submodule directory, starting from the e
     sha256sum -c SHA256SUMS
     ./mvnw -B -Prunner -DskipTests package
     java -Xmx8g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/run1 --iterations 500 --plans siouxfalls-2026-equilibrium-plans.xml.gz
+
+### Stable release contract
+
+A stable base release is published on GitHub, uses a tag of the form `v<year>.<number>`, and points
+to one Git commit. The year has four digits and the release number has no leading zeroes.
+Publish `siouxfalls-2026-equilibrium-plans.xml.gz` together with `SHA256SUMS` for that exact tag.
+Before publishing, resolve the tag to a commit and verify the release assets with `sha256sum -c SHA256SUMS`.
+Keep published tags and their assets unchanged and available so older study runs can be reproduced. Development
+versions, drafts and prereleases are excluded from consumer updates.
+
+The [consumer update workflow](.github/workflows/update-consumers.yml) handles stable base releases
+for PT-Opt and Sioux Falls Cable Car. No jobs run unless the base repository variable
+`CONSUMER_UPDATE_MODE` is set to `review` or `merge`. Once enabled, publishing a stable release with
+the workflow in the tagged revision triggers it. To start it manually or retry, dispatch it from the
+base repository's default branch with the latest stable tag. The workflow orders stable releases
+by year and release number, rejects superseded tags, resolves the Git tag to its commit and checks
+the downloaded equilibrium plans against `SHA256SUMS`. Both preparation jobs receive the same tag,
+commit, plan SHA-256 and release URL.
+
+The preparation jobs target `TUBS-IVS/matsim-siouxfalls-ptopt/master` and
+`TUBS-IVS/matsim-siouxfalls-cablecar/main`. Each job stages only the `scenarios/siouxfalls-2026`
+gitlink and uploads its proposal as `base-update-<repository>`. The jobs fail if
+`CONSUMER_READ_TOKEN` is missing. This token needs read access to both private consumer
+repositories for preparation and final verification. The coordinator uses a GitHub App
+installation token configured through `CONSUMER_APP_ID` and `CONSUMER_APP_PRIVATE_KEY` in the base
+repository. Check existing access before activation, reuse access that meets the documented
+requirements, and arrange any missing access before enabling updates.
+
+The shared JSON output is named `jobs.resolve.outputs.revision`. Each proposal contains `target.json` with
+`base_commit` (the checked-out consumer tip), `previous_commit` (its existing gitlink), `changed`, and the
+shared `revision` field (`tag`, `commit`, `asset_sha256` and `release_url`). `gitlink.patch` is a staged Git diff
+for `base_commit` and is empty when `changed` is false.
+
+In `review` mode, the coordinator opens or reuses a PR wherever the gitlink needs updating and
+checks the required CI jobs for the exact PR head commit. If a consumer already points to the
+release commit, it checks the successful push CI for that consumer's current default-branch commit.
+`review` leaves the merge and release confirmation pending. In `merge` mode, the coordinator
+rechecks both consumers and the release, waits for the required approvals and mergeability, then
+requests each merge with the checked PR head SHA. After verifying both landed gitlinks, the
+confirmation job records the exact pair of consumer commits, the base tag and commit, and the
+plans' SHA-256 on the base release. See [Consumer updates](docs/CONSUMER-UPDATES.md) for activation,
+permissions, required checks and retries.
+
+A publishing workflow must use credentials that trigger release events or explicitly dispatch the
+consumer update workflow with the published tag. GitHub suppresses release-triggered runs when
+the default `GITHUB_TOKEN` publishes the release. [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
 
 ## Tests
 

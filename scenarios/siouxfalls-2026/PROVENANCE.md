@@ -12,6 +12,67 @@ south terminal" below):
    (branch `feat/v2-phase5`, 2026-10-31). The data files are the same on its `main`,
    `016e25b2be1c48ddd80eea933aff2caf88d5ad2f`.
 
+## Generator sources
+
+The OSM and bus generators and their tests were imported from
+[PT-Opt commit b34dad24378bfb140e0421aa258ab56bd5c62667](https://github.com/TUBS-IVS/matsim-siouxfalls-ptopt/tree/b34dad24378bfb140e0421aa258ab56bd5c62667).
+They now live in `org.matsim.prepare.osm` and `org.matsim.prepare.transit`. Their default output
+directory is `target/siouxfalls-rebuild`. The historical provenance files below record the paths and
+generator names at the time of the original build.
+
+- The [2014 source scenario](https://github.com/matsim-org/matsim-libs/tree/2026.0/examples/scenarios/siouxfalls-2014)
+  of Chakirov and Fourie is in [`../siouxfalls-2014/`](../siouxfalls-2014/README.txt). Run
+  `scripts/fetch-scenario.ps1` to recover missing files and verify the local copies against
+  [`SHA256SUMS`](../siouxfalls-2014/SHA256SUMS).
+- The input from [Geofabrik](https://download.geofabrik.de/north-america/us/south-dakota.html) is
+  `south-dakota-260924.osm.pbf`. Run `scripts/fetch-osm.ps1` to fetch and verify it against
+  [`osm-extract.sha256`](osm-extract.sha256). If Geofabrik has retired that dated download, place an
+  archived copy under `osm/` in this directory and run the same checksum check. OSM data are
+  © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under ODbL.
+- `network-car.xml.gz` is the road-only intermediate from the same PT-Opt commit. It is the input
+  to the bus generator and its SHA-256 is recorded as `s1_network_sha256` in
+  [`transit.provenance.txt`](transit.provenance.txt). The bus rebuild test checks the network
+  and timetable fingerprints recorded there before the Line 2 terminal extension.
+
+## Rebuild the base inputs
+
+Run these commands from the repository root with PowerShell, JDK 25, Git and Python 3.
+Choose an empty or new output directory. Both fetch scripts verify the source checksums and reuse
+local files. For the dated OSM extract, the archive location is described above.
+
+```powershell
+./scripts/fetch-scenario.ps1
+./scripts/fetch-osm.ps1
+./mvnw.cmd -B -Prunner -DskipTests package
+$runner = (Get-Item "target/matsim-siouxfalls-2026-*-runner.jar").FullName
+$out = "target/rebuilt-base"
+java -Xmx5g "-Dmatsim.preferLocalDtds=true" -cp $runner org.matsim.prepare.RebuildSiouxFalls2026 $out
+python scripts/check_rebuilt_inputs.py $out 0badf159c7f749d7cb7e4c8c930585dc52abc50c
+```
+
+The builder writes the OSM road network and the mapped 2014 bus service under
+`intermediate/`. It assigns facilities to that generated network, then runs
+`ExtendRouteToTerminal` on the intermediate network and schedule. MATSim validates the
+extended schedule before writing the final files. The 2014 population supplies the initial
+plans. The generated `vehicles.xml` defines the car type for QSim. The 2014 fleet is copied to
+`Siouxfalls_vehicles.xml` and supplies the buses referenced by the departures. The builder
+copies the versioned `config.xml` with its calibrated parameters. Equilibrium plans from the
+calibration run are distributed as a separate release asset.
+
+The comparison reads the seven runtime input files from Git at the supplied revision
+(here the commit of v2026.2). It compares SHA-256 over the complete XML after decompression
+and CRLF normalization. This covers all link attributes, stop coordinates and link references,
+ordered route paths, offsets, departures, vehicle assignments and types, facility activity
+options, and every person's plans and activities. A missing or different file gives a nonzero
+exit status.
+
+The migration rebuild matched v2026.2 on all seven files. The network had 6,940 nodes and
+17,445 links. The schedule contained 134 stops, 10 routes and 2,040 departures, each assigned
+its own bus. The terminal validator reported zero errors and zero warnings after extending
+`Line2_r` by 306.9 m to `65_1_r`. The demand covered 24,718 facilities and 84,110 persons with
+252,330 activities. Comparing the same rebuild to the revision before the terminal edit
+(`6441092`) detected differences in exactly the network and schedule.
+
 ## Files
 
 SHA-256 of the file content with LF line ends (the git blob). The copies equal the source except `config.xml`,
