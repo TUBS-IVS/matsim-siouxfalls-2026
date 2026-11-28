@@ -135,12 +135,12 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
 
-def make_consumer(repo, existing_commit):
+def make_consumer(repo, existing_commit, repository=REPOSITORY):
     repo.mkdir()
     git(repo, "init", "-q")
     (repo / ".gitmodules").write_text(
         f'[submodule "{GITLINK}"]\n\tpath = {GITLINK}\n'
-        f'\turl = https://github.com/{REPOSITORY}.git\n',
+        f'\turl = https://github.com/{repository}.git\n',
         encoding="utf-8",
     )
     git(repo, "add", ".gitmodules")

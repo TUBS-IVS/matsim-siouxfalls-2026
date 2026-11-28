@@ -125,17 +125,20 @@ def prepare_consumer(checkout, repository, revision):
     }
 
 
-def resolve_from_github(repository, tag):
+def resolve_from_github(repository, tag, *, token=None):
+    env = {**os.environ, "GH_TOKEN": token} if token else None
+
     def api(endpoint, *, paginate=False):
         pagination = ["--paginate", "--slurp"] if paginate else []
         return json.loads(subprocess.check_output(
-            ["gh", "api", *pagination, f"repos/{repository}/{endpoint}"]
+            ["gh", "api", *pagination, f"repos/{repository}/{endpoint}"], env=env
         ))
 
     def download(endpoint, destination):
         with destination.open("wb") as stream:
             subprocess.run(
                 ["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repository}/{endpoint}"],
+                env=env,
                 stdout=stream,
                 check=True,
             )

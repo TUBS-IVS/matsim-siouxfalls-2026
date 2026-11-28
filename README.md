@@ -181,8 +181,9 @@ prepares updates locally on the runner.
 The shared JSON output is named `jobs.resolve.outputs.revision`. Each proposal contains `target.json` with
 `base_commit` (the checked-out consumer tip), `previous_commit` (its existing gitlink), `changed`, and the
 shared `revision` field (`tag`, `commit`, `asset_sha256` and `release_url`). `gitlink.patch` is a staged Git diff
-for `base_commit` and is empty when `changed` is false. Any later PR coordination must require both
-proposals and revalidate the release and consumer commits before using them.
+for `base_commit` and is empty when `changed` is false. The local implementation of PR coordination and
+release confirmation is disabled in the workflow. Its check contract, retry behavior and activation
+dependencies are documented in [Verbraucherfreigabe](docs/CONSUMER-UPDATES.md).
 
 A publishing workflow must use credentials that trigger release events or explicitly dispatch the
 consumer update workflow with the published tag. GitHub suppresses release-triggered runs when

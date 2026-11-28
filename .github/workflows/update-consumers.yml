@@ -1,4 +1,4 @@
-name: Prepare Sioux Falls consumer updates
+name: Sioux Falls consumer updates
 
 on:
   release:
@@ -9,6 +9,10 @@ on:
         description: Tag of the latest published stable release, e.g. v2026.2
         required: true
         type: string
+
+concurrency:
+  group: siouxfalls-consumer-releases
+  queue: max
 
 permissions:
   contents: read
@@ -91,3 +95,66 @@ jobs:
           name: base-update-${{ matrix.repository }}
           path: proposal/
           if-no-files-found: error
+
+  # F5 removes this literal guard after both consumer policies have been accepted.
+  coordinate:
+    if: ${{ false }}
+    needs: [resolve, prepare-consumers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      pair: ${{ steps.merges.outputs.pair }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: base-update-*
+          path: proposals
+      - uses: actions/create-github-app-token@v2
+        id: consumers
+        with:
+          app-id: ${{ vars.CONSUMER_APP_ID }}
+          private-key: ${{ secrets.CONSUMER_APP_PRIVATE_KEY }}
+          owner: TUBS-IVS
+          repositories: matsim-siouxfalls-ptopt,matsim-siouxfalls-cablecar
+          permission-contents: write
+          permission-pull-requests: write
+          permission-actions: read
+      - name: Coordinate both consumer pull requests
+        id: merges
+        env:
+          REVISION: ${{ needs.resolve.outputs.revision }}
+          GH_TOKEN: ${{ steps.consumers.outputs.token }}
+          BASE_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          python scripts/coordinate_consumers.py coordinate --artifacts proposals
+
+  confirm:
+    needs: [resolve, coordinate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify both default branches and record the pair on the release
+        env:
+          REVISION: ${{ needs.resolve.outputs.revision }}
+          PAIR: ${{ needs.coordinate.outputs.pair }}
+          GH_TOKEN: ${{ secrets.CONSUMER_READ_TOKEN }}
+          BASE_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          python scripts/coordinate_consumers.py confirm
