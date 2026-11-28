@@ -77,7 +77,7 @@ class Consumer:
 class GitHub:
     def api(self, repository, endpoint, *, method="GET", data=None, pages=False, base=False):
         token = os.environ["BASE_TOKEN" if base else "GH_TOKEN"]
-        args = ["gh", "api", "--method", method, f"repos/{repository}/{endpoint}"]
+        args = ["gh", "api", "--method", method, f"repos/{repository}" + (f"/{endpoint}" if endpoint else "")]
         if pages:
             args += ["--paginate", "--slurp"]
         if data is not None:
@@ -89,6 +89,16 @@ class GitHub:
 
     def current(self, repository, revision):
         return resolve_from_github(repository, revision["tag"], token=os.environ["BASE_TOKEN"])
+
+    def check_merge_policy(self, consumer):
+        repository = self.api(consumer.repository, "")
+        if repository["default_branch"] != consumer.branch:
+            raise ValueError(f"{consumer.repository}: unexpected default branch")
+        if not repository["allow_auto_merge"] or not repository["allow_merge_commit"]:
+            raise ValueError(f"{consumer.repository}: auto-merge and merge commits must both be allowed")
+        branch = self.api(consumer.repository, f"branches/{consumer.branch}")
+        if not branch["protected"]:
+            raise ValueError(f"{consumer.repository}/{consumer.branch}: branch protection is required")
 
     def checks(self, candidate):
         consumer = candidate.consumer
@@ -111,8 +121,8 @@ class GitHub:
             return False
         if run["conclusion"] != "success":
             raise ValueError(f"{consumer.repository}@{sha} CI: {run['conclusion']} ({run['html_url']})")
-        pages = self.api(consumer.repository, f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100",
-                         pages=True)
+        attempt = f"actions/runs/{run['id']}/attempts/{run['run_attempt']}"
+        pages = self.api(consumer.repository, f"{attempt}/jobs?per_page=100", pages=True)
         jobs = [job for page in pages for job in page["jobs"]]
         for name in sorted(consumer.jobs):
             matches = [job for job in jobs if job["name"] == name]
@@ -154,6 +164,8 @@ def ensure_pull(api, consumer, proposal, base_repo, revision):
     pulls = api.api(repo, "pulls?" + query)
     if len(pulls) > 1 or (pulls and pulls[0]["state"] != "open"):
         raise ValueError(f"Review the existing PR history for {repo}/{branch}")
+    if pulls and pulls[0].get("auto_merge") is not None:
+        raise ValueError(f"Disable separately armed auto-merge for {repo}/{branch}")
     head = consumer.tip(branch)
     parents = []
     if head:
@@ -182,7 +194,7 @@ def ensure_pull(api, consumer, proposal, base_repo, revision):
     return Candidate(consumer, base, head, branch, pull["number"])
 
 
-def check_candidate(api, candidate):
+def check_candidate(api, candidate, *, merge):
     consumer = candidate.consumer
     if consumer.tip(consumer.branch) != candidate.base:
         raise ValueError(f"{consumer.repository}/{consumer.branch} moved; rerun with fresh proposals")
@@ -196,27 +208,35 @@ def check_candidate(api, candidate):
                 or any(pr[side]["repo"]["full_name"] != consumer.repository for side in ("head", "base"))
                 or consumer.tip(candidate.branch) != candidate.head):
             raise ValueError(f"PR {consumer.repository}#{candidate.pull} changed since preparation")
-        checks_pass = api.checks(candidate)
-        return checks_pass and pr["mergeable"] is True and pr["mergeable_state"] == "clean"
+        if pr.get("auto_merge") is not None:
+            raise ValueError(f"Disable separately armed auto-merge for {consumer.repository}#{candidate.pull}")
+        return api.checks(candidate) and (
+            not merge or (pr["mergeable"] is True and pr["mergeable_state"] == "clean")
+        )
     return api.checks(candidate)
 
 
-def coordinate(api, consumers, artifacts, base_repo, revision, wait=time.sleep):
+def coordinate(api, consumers, artifacts, base_repo, revision, *, merge, wait=time.sleep):
     check_release(api, base_repo, revision)
+    if merge:
+        for consumer in consumers:
+            api.check_merge_policy(consumer)
     proposals = [c.proposal(artifacts, base_repo, revision) for c in consumers]
     candidates = [ensure_pull(api, c, p, base_repo, revision) for c, p in zip(consumers, proposals)]
     deadline = time.monotonic() + 45 * 60
     while True:
-        ready = [check_candidate(api, candidate) for candidate in candidates]
+        ready = [check_candidate(api, candidate, merge=merge) for candidate in candidates]
         if all(ready):
             check_release(api, base_repo, revision)
             # Release verification downloads the asset; sample the PRs again afterwards.
-            ready = [check_candidate(api, candidate) for candidate in candidates]
+            ready = [check_candidate(api, candidate, merge=merge) for candidate in candidates]
         if not all(ready):
             if time.monotonic() >= deadline:
-                raise ValueError("Timed out waiting for both consumer checks and merge approvals")
+                raise ValueError("Timed out waiting for both consumers to be ready")
             wait(30)
             continue
+        if not merge:
+            return None
         pending = next((c for c in candidates if c.pull), None)
         if pending is None:
             return {c.consumer.repository: c.head for c in candidates}
@@ -268,7 +288,9 @@ def confirm(api, consumers, base_repo, revision, pair):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("coordinate").add_argument("--artifacts", type=Path, required=True)
+    coordination = commands.add_parser("coordinate")
+    coordination.add_argument("--artifacts", type=Path, required=True)
+    coordination.add_argument("--mode", choices=("review", "merge"), required=True, type=str.lower)
     commands.add_parser("confirm")
     args = parser.parse_args()
     base_repo = os.environ["GITHUB_REPOSITORY"]
@@ -284,9 +306,12 @@ def main():
             consumers.append(Consumer(
                 repo, branch, jobs, Path(directory, name), f"https://github.com/{repo}.git"))
         if args.command == "coordinate":
-            pair = coordinate(api, consumers, args.artifacts, base_repo, revision)
-            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                print(f"pair={json.dumps(pair)}", file=output)
+            pair = coordinate(api, consumers, args.artifacts, base_repo, revision, merge=args.mode == "merge")
+            if pair is None:
+                print("Both consumer CIs passed. Update pull requests remain available for review.")
+            else:
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                    print(f"pair={json.dumps(pair)}", file=output)
         else:
             confirm(api, consumers, base_repo, revision, json.loads(os.environ["PAIR"]))
 

@@ -25,6 +25,7 @@ class FixtureAPI(GitHub):
         self.notes = "Existing release notes."
         self.edits = 0
         self.ci = {}
+        self.disabled_auto_merge = None
         self.fault = lambda repo, endpoint: None
 
     def current(self, repo, revision):
@@ -44,6 +45,11 @@ class FixtureAPI(GitHub):
             self.edits += 1
             return {}
         remote, branch = self.remotes[repository]
+        if path == "" and method == "GET":
+            return {"default_branch": branch, "allow_auto_merge": repository != self.disabled_auto_merge,
+                    "allow_merge_commit": True}
+        if path == f"branches/{branch}" and method == "GET":
+            return {"protected": True}
         if path == "pulls" and method == "GET":
             assert params["base"] == [branch]
             return [self.pulls[repository]] if repository in self.pulls else []
@@ -84,7 +90,7 @@ class FixtureAPI(GitHub):
             if state == "missing":
                 return {"workflow_runs": []}
             return {"workflow_runs": [{
-                "id": sha, "head_sha": sha, "head_branch": ref, "event": event, "pull_requests": pulls,
+                "id": sha, "run_attempt": 2, "head_sha": sha, "head_branch": ref, "event": event, "pull_requests": pulls,
                 "head_repository": {"full_name": repository}, "status": "completed",
                 "conclusion": "failure" if state == "failure" else "success",
                 "html_url": "https://example.invalid/fixture-ci",
@@ -132,8 +138,8 @@ class Distribution:
             (directory / "gitlink.patch").write_bytes((patch + ("\n" if patch else "")).encode())
             git(remote, "read-tree", branch)
 
-    def run(self, wait=None):
-        return coordinate(self.api, self.consumers, self.artifacts, BASE, REVISION,
+    def run(self, wait=None, *, merge=True):
+        return coordinate(self.api, self.consumers, self.artifacts, BASE, REVISION, merge=merge,
                           wait=wait or (lambda _: pytest.fail("unexpected CI wait")))
 
     def confirm(self, pair):
@@ -294,3 +300,36 @@ def test_new_release_after_first_merge_keeps_second_open(dist):
     with pytest.raises(ValueError, match="release changed"):
         dist.run()
     assert dist.api.merges == ["fixture/ptopt"] and dist.api.edits == 0
+
+
+def test_review_checks_both_prs_without_merging_or_confirming(dist):
+    dist.api.ci["fixture/cablecar"] = "missing"
+
+    def complete_ci(_):
+        assert len(dist.api.created) == 2
+        assert dist.api.merges == []
+        dist.api.pulls["fixture/cablecar"]["mergeable_state"] = "blocked"
+        dist.api.ci.clear()
+
+    assert dist.run(wait=complete_ci, merge=False) is None
+    assert len(dist.api.created) == 2
+    assert dist.api.merges == [] and dist.api.edits == 0
+
+
+def test_merge_requires_repository_settings_before_opening_prs(dist):
+    dist.api.disabled_auto_merge = "fixture/cablecar"
+    with pytest.raises(ValueError, match="fixture/cablecar.*auto-merge"):
+        dist.run()
+    assert dist.api.created == [] and dist.api.merges == []
+
+
+def test_jobs_must_come_from_the_completed_workflow_attempt(dist):
+    requests = []
+    dist.api.fault = lambda repo, endpoint: requests.append((repo, endpoint))
+    dist.run(merge=False)
+    for repo in dist.api.remotes:
+        assert any(
+            repository == repo and "/attempts/2/jobs?" in endpoint
+            for repository, endpoint in requests
+        )
+    assert dist.api.merges == []

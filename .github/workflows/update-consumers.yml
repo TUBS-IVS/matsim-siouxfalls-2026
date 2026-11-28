@@ -14,15 +14,21 @@ concurrency:
   group: siouxfalls-consumer-releases
   queue: max
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   resolve:
-    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    if: >-
+      (vars.CONSUMER_UPDATE_MODE == 'review' || vars.CONSUMER_UPDATE_MODE == 'merge') &&
+      ((github.event_name == 'workflow_dispatch' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+       (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       revision: ${{ steps.release.outputs.revision }}
+      mode: ${{ steps.release.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,10 +42,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: python scripts/update_consumers.py resolve --repository "$GITHUB_REPOSITORY" --tag="$RELEASE_TAG"
+          MODE: ${{ vars.CONSUMER_UPDATE_MODE }}
+        run: |
+          python scripts/update_consumers.py resolve --repository "$GITHUB_REPOSITORY" --tag="$RELEASE_TAG"
+          printf 'mode=%s\n' "${MODE,,}" >> "$GITHUB_OUTPUT"
 
   prepare-consumers:
     needs: resolve
+    permissions:
+      contents: read
     name: Prepare ${{ matrix.repository }} / ${{ matrix.branch }}
     runs-on: ubuntu-latest
     strategy:
@@ -54,23 +65,19 @@ jobs:
       REVISION: ${{ needs.resolve.outputs.revision }}
     steps:
       - name: Record the target revision and check read access configuration
-        id: access
         env:
           CONSUMER_READ_TOKEN: ${{ secrets.CONSUMER_READ_TOKEN }}
         run: |
           printf '\x60\x60\x60json\n%s\n\x60\x60\x60\n' "$REVISION" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "$CONSUMER_READ_TOKEN" ]]; then
-            echo 'configured=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'Private consumer checkout skipped because CONSUMER_READ_TOKEN is unset.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$CONSUMER_READ_TOKEN" ]]; then
+            echo '::error::CONSUMER_READ_TOKEN is required when consumer updates are enabled.'
+            exit 1
           fi
       - uses: actions/checkout@v4
-        if: steps.access.outputs.configured == 'true'
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: actions/checkout@v4
-        if: steps.access.outputs.configured == 'true'
         with:
           repository: TUBS-IVS/${{ matrix.repository }}
           ref: refs/heads/${{ matrix.branch }}
@@ -78,11 +85,9 @@ jobs:
           persist-credentials: false
           path: consumer
       - uses: actions/setup-python@v5
-        if: steps.access.outputs.configured == 'true'
         with:
           python-version: '3.13'
       - name: Stage the base gitlink and save the proposed update
-        if: steps.access.outputs.configured == 'true'
         run: |
           mkdir proposal
           python scripts/update_consumers.py prepare --repository "$GITHUB_REPOSITORY" \
@@ -90,16 +95,15 @@ jobs:
           git -C consumer diff --cached --no-ext-diff --submodule=short --full-index -- \
             scenarios/siouxfalls-2026 > proposal/gitlink.patch
       - uses: actions/upload-artifact@v4
-        if: steps.access.outputs.configured == 'true'
         with:
           name: base-update-${{ matrix.repository }}
           path: proposal/
           if-no-files-found: error
 
-  # F5 removes this literal guard after both consumer policies have been accepted.
   coordinate:
-    if: ${{ false }}
     needs: [resolve, prepare-consumers]
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -130,14 +134,16 @@ jobs:
         id: merges
         env:
           REVISION: ${{ needs.resolve.outputs.revision }}
+          MODE: ${{ needs.resolve.outputs.mode }}
           GH_TOKEN: ${{ steps.consumers.outputs.token }}
           BASE_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git --hostname github.com
-          python scripts/coordinate_consumers.py coordinate --artifacts proposals
+          python scripts/coordinate_consumers.py coordinate --artifacts proposals --mode="$MODE"
 
   confirm:
     needs: [resolve, coordinate]
+    if: needs.resolve.outputs.mode == 'merge' && needs.coordinate.outputs.pair != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
