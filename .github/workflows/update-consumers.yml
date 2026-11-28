@@ -1,0 +1,93 @@
+name: Prepare Sioux Falls consumer updates
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the latest published stable release, e.g. v2026.2
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Resolve and verify the stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: python scripts/update_consumers.py resolve --repository "$GITHUB_REPOSITORY" --tag="$RELEASE_TAG"
+
+  prepare-consumers:
+    needs: resolve
+    name: Prepare ${{ matrix.repository }} / ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repository: matsim-siouxfalls-ptopt
+            branch: master
+          - repository: matsim-siouxfalls-cablecar
+            branch: main
+    env:
+      REVISION: ${{ needs.resolve.outputs.revision }}
+    steps:
+      - name: Record the target revision and check read access configuration
+        id: access
+        env:
+          CONSUMER_READ_TOKEN: ${{ secrets.CONSUMER_READ_TOKEN }}
+        run: |
+          printf '\x60\x60\x60json\n%s\n\x60\x60\x60\n' "$REVISION" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$CONSUMER_READ_TOKEN" ]]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Private consumer checkout skipped because CONSUMER_READ_TOKEN is unset.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.access.outputs.configured == 'true'
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.access.outputs.configured == 'true'
+        with:
+          repository: TUBS-IVS/${{ matrix.repository }}
+          ref: refs/heads/${{ matrix.branch }}
+          token: ${{ secrets.CONSUMER_READ_TOKEN }}
+          persist-credentials: false
+          path: consumer
+      - uses: actions/setup-python@v5
+        if: steps.access.outputs.configured == 'true'
+        with:
+          python-version: '3.13'
+      - name: Stage the base gitlink and save the proposed update
+        if: steps.access.outputs.configured == 'true'
+        run: |
+          mkdir proposal
+          python scripts/update_consumers.py prepare --repository "$GITHUB_REPOSITORY" \
+            --checkout consumer --revision "$REVISION" > proposal/target.json
+          git -C consumer diff --cached --no-ext-diff --submodule=short --full-index -- \
+            scenarios/siouxfalls-2026 > proposal/gitlink.patch
+      - uses: actions/upload-artifact@v4
+        if: steps.access.outputs.configured == 'true'
+        with:
+          name: base-update-${{ matrix.repository }}
+          path: proposal/
+          if-no-files-found: error

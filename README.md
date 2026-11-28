@@ -156,6 +156,38 @@ repository's own runner from inside the submodule directory, starting from the e
     ./mvnw -B -Prunner -DskipTests package
     java -Xmx8g -jar target/matsim-siouxfalls-2026-*-runner.jar run --output output/run1 --iterations 500 --plans siouxfalls-2026-equilibrium-plans.xml.gz
 
+### Stable release contract
+
+A stable base release is published on GitHub, uses a tag of the form `v<year>.<number>`, and points
+to one Git commit. The year has four digits and the release number has no leading zeroes.
+Publish `siouxfalls-2026-equilibrium-plans.xml.gz` together with `SHA256SUMS` for that exact tag.
+Before publishing, resolve the tag to a commit and verify the release assets with `sha256sum -c SHA256SUMS`.
+Keep published tags and their assets unchanged and available so older study runs can be reproduced. Development
+versions, drafts and prereleases are excluded from consumer updates.
+
+The [consumer update workflow](.github/workflows/update-consumers.yml) runs when a release is
+published. To retry, dispatch it with the latest stable tag. It orders stable releases by year and
+release number, rejects superseded tags, resolves the Git tag to its commit and checks the downloaded
+equilibrium plans against `SHA256SUMS`. Both preparation jobs receive the same tag, commit, plan
+SHA-256 and release URL.
+
+The preparation jobs target `TUBS-IVS/matsim-siouxfalls-ptopt/master` and
+`TUBS-IVS/matsim-siouxfalls-cablecar/main`. With the optional read-only `CONSUMER_READ_TOKEN` for the
+private repositories, each job stages only the `scenarios/siouxfalls-2026` gitlink and uploads its
+proposal as `base-update-<repository>`. Without the token, each job reports the target revision and
+skips the private checkout. No proposal is available for a skipped checkout. This workflow only
+prepares updates locally on the runner.
+
+The shared JSON output is named `jobs.resolve.outputs.revision`. Each proposal contains `target.json` with
+`base_commit` (the checked-out consumer tip), `previous_commit` (its existing gitlink), `changed`, and the
+shared `revision` field (`tag`, `commit`, `asset_sha256` and `release_url`). `gitlink.patch` is a staged Git diff
+for `base_commit` and is empty when `changed` is false. Any later PR coordination must require both
+proposals and revalidate the release and consumer commits before using them.
+
+A publishing workflow must use credentials that trigger release events or explicitly dispatch the
+consumer update workflow with the published tag. GitHub suppresses release-triggered runs when
+the default `GITHUB_TOKEN` publishes the release. [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
+
 ## Tests
 
     ./mvnw -B verify                                   # Java tests, among them a 1 % run of one iteration
