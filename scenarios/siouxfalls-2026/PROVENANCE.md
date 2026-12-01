@@ -34,6 +34,15 @@ generator names at the time of the original build.
   [`transit.provenance.txt`](transit.provenance.txt). The bus rebuild test checks the network
   and timetable fingerprints recorded there before the Line 2 terminal extension.
 
+## Release v2026.4
+
+The calibrated timetable coordinates Downtown, South and East on the five modeled lines. It contains
+134 stops, 10 directional routes and 740 departures. The schedule assigns 740 distinct vehicles from
+the 2014 fleet. The source demand, facilities, road topology, car cost and flat bus fare carry over
+from v2026.3. The South hub extension adds bus access on existing road links.
+The [study archive](../../docs/calibration-data/bustakt-knoten-case1/) records the hub platforms, timetable and mode constants.
+The equilibrium plans are the final output of run 008, iteration 500.
+
 ## Rebuild the base inputs
 
 Run these commands from the repository root with PowerShell, JDK 25, Git and Python 3.
@@ -47,20 +56,21 @@ local files. For the dated OSM extract, the archive location is described above.
 $runner = (Get-Item "target/matsim-siouxfalls-2026-*-runner.jar").FullName
 $out = "target/rebuilt-base"
 java -Xmx5g "-Dmatsim.preferLocalDtds=true" -cp $runner org.matsim.prepare.RebuildSiouxFalls2026 $out
-python scripts/check_rebuilt_inputs.py $out 0badf159c7f749d7cb7e4c8c930585dc52abc50c
+python scripts/check_rebuilt_inputs.py $out v2026.4
 ```
 
 The builder writes the OSM road network and the mapped 2014 bus service under
 `intermediate/`. It assigns facilities to that generated network, then runs
 `ExtendRouteToTerminal` on the intermediate network and schedule. MATSim validates the
-extended schedule before writing the final files. The 2014 population supplies the initial
+historical terminal extension. The builder copies the versioned, optimized timetable, opens its route links to buses
+and validates the schedule on the rebuilt road network. The 2014 population supplies the initial
 plans. The generated `vehicles.xml` defines the car type for QSim. The 2014 fleet is copied to
 `Siouxfalls_vehicles.xml` and supplies the buses referenced by the departures. The builder
 copies the versioned `config.xml` with its calibrated parameters. Equilibrium plans from the
 calibration run are distributed as a separate release asset.
 
 The comparison reads the seven runtime input files from Git at the supplied revision
-(here the commit of v2026.2). It compares SHA-256 over the complete XML after decompression
+(here the v2026.4 tag). It compares SHA-256 over the complete XML after decompression
 and CRLF normalization. This covers all link attributes, stop coordinates and link references,
 ordered route paths, offsets, departures, vehicle assignments and types, facility activity
 options, and every person's plans and activities. A missing or different file gives a nonzero

@@ -1,0 +1,9 @@
+scoring:
+  scoringParameters:
+  - modeParams:
+    - mode: car
+      constant: -0.22532985280136764
+    - mode: pt
+      constant: 0.07552996944941118
+    - mode: walk
+      constant: 0.0

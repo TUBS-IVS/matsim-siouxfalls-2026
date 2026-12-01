@@ -43,8 +43,11 @@ public final class RebuildSiouxFalls2026 {
 		Path historicalNetwork = intermediate.resolve("network.xml.gz");
 		Path historicalSchedule = intermediate.resolve("transitSchedule.xml.gz");
 		BuildSiouxFallsOsmFacilities.write(historicalNetwork, out);
+		Path terminalNetwork = intermediate.resolve("terminal-network.xml.gz");
 		ExtendRouteToTerminal.main(new String[] {historicalNetwork.toString(), historicalSchedule.toString(),
-			out.resolve("network.xml.gz").toString(), out.resolve("transitSchedule.xml.gz").toString()});
+			terminalNetwork.toString(), intermediate.resolve("terminal-schedule.xml.gz").toString()});
+		Path timetable = Files.copy(base.resolve("transitSchedule.xml.gz"), out.resolve("transitSchedule.xml.gz"));
+		ApplyHubTimetable.main(new String[] {terminalNetwork.toString(), timetable.toString(), out.resolve("network.xml.gz").toString()});
 
 		String[] outputOption = {"--out", out.toString()};
 		BuildSiouxFallsOsmPopulation.main(outputOption);

@@ -61,8 +61,8 @@ most 0.3 pp in the 50 iterations before the annealer's switch-off), or after `--
 | `--trials <n>` | 15 | Upper bound on the number of runs. |
 | `--lr fixed\|adaptive` | `fixed` | Learning rate of the constant updates: constant, or halved on a sign change. |
 | `--lr-base <x>` | 0.5 | (Initial) learning rate. |
-| `--asc-car <x>` | -0.246 | Start constant of car: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (-0.22240436289719825). A repeat run passes the calibrated value. |
-| `--asc-pt <x>` | 0.052 | Start constant of pt: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (0.05097606377624597). A repeat run passes the calibrated value. |
+| `--asc-car <x>` | -0.246 | Start constant of car: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (-0.22532985280136764). A repeat run passes the calibrated value. |
+| `--asc-pt <x>` | 0.052 | Start constant of pt: the start value of study `base-case1`, **not** the calibrated constant of `config.xml` (0.07552996944941118). A repeat run passes the calibrated value. |
 | `--threads <n>` | 1 | `global.numberOfThreads` (replanning). |
 | `--qsim-threads <n>` | 1 | `qsim.numberOfThreads` (mobsim). |
 | `--jvm-args <args>` | `-Xmx8g` | Arguments of the `java` call. |
