@@ -13,7 +13,7 @@ from matplotlib.collections import LineCollection
 from bus_line_map import SCENARIO, build
 
 OUTPUT = Path("docs/img")
-STUDY = Path("docs/calibration-data/base-case1-v2026.2-check")
+STUDY = Path("docs/calibration-data/bustakt-knoten-case1")
 PAPER, INK, MUTED = "#f4f7f6", "#182e39", "#465c66"
 COLORS = ("#2563c9", "#d2462c", "#12855a", "#a2338c", "#b67800")
 
@@ -81,7 +81,7 @@ def bus_map():
 
 def calibration_chart():
     study = json.loads((STUDY / "study.json").read_text(encoding="utf-8"))
-    with (STUDY / "runs/000/000.modestats.csv").open(encoding="utf-8", newline="") as stream:
+    with (STUDY / "runs/008/008.modestats.csv").open(encoding="utf-8", newline="") as stream:
         final = next(row for row in csv.DictReader(stream, delimiter=";")
                      if int(row["iteration"]) == study["iterations"])
     modes = {"car": "Car", "pt": "Bus", "walk": "Walk"}
@@ -91,7 +91,7 @@ def calibration_chart():
     fig, ax = plt.subplots(figsize=(8, 2.9), facecolor=PAPER)
     fig.subplots_adjust(left=0.135, right=0.945, bottom=0.25, top=0.69)
     fig.text(0.06, 0.84, "Mode shares after calibration", color=INK, fontsize=15, fontweight="bold")
-    fig.text(0.06, 0.731, "v2026.2 check run · one seed · final iteration", color=MUTED, fontsize=10)
+    fig.text(0.06, 0.731, "v2026.4 · run 008 · one seed · final iteration", color=MUTED, fontsize=10)
     ax.set_facecolor(PAPER)
     ax.axvspan(-tolerance, tolerance, color="#daeae4", zorder=0)
     ax.axvline(0, color="#647e80", linewidth=1, zorder=1)

@@ -45,7 +45,7 @@ class SiouxFallsInputsTest {
 		}
 
 		assertThat(routes).isEqualTo(10);
-		assertThat(departures).isEqualTo(2040);
+		assertThat(departures).isEqualTo(740);
 		assertThat(vehicleIds).hasSize(departures);
 		assertThat(vehicleIds).allSatisfy(id -> assertThat(scenario.getTransitVehicles().getVehicles()).containsKey(id));
 		// 133 of the generator plus 65_1_r of the Line 2 south terminal edit (PROVENANCE.md)
@@ -103,8 +103,8 @@ class SiouxFallsInputsTest {
 
 		assertThat(scoring.getModes().get("car").getMonetaryDistanceRate()).isEqualTo(-0.00015);
 		assertThat(scoring.getModes().get("pt").getMonetaryDistanceRate()).isEqualTo(0.0);
-		assertThat(scoring.getModes().get("car").getConstant()).isEqualTo(-0.22240436289719825);
-		assertThat(scoring.getModes().get("pt").getConstant()).isEqualTo(0.05097606377624597);
+		assertThat(scoring.getModes().get("car").getConstant()).isEqualTo(-0.22532985280136764);
+		assertThat(scoring.getModes().get("pt").getConstant()).isEqualTo(0.07552996944941118);
 		assertThat(scoring.getModes().get("walk").getConstant()).isEqualTo(0.0);
 		assertThat(scoring.getMarginalUtilityOfMoney()).isEqualTo(0.062);
 

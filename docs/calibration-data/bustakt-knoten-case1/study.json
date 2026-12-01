@@ -1,0 +1,28 @@
+{
+  "name": "bustakt-knoten-case1",
+  "started": "2026-11-29T15:01:04",
+  "resumed": [],
+  "iterations": 500,
+  "switch_off": 450,
+  "trials": 15,
+  "target": {
+    "car": 0.639,
+    "pt": 0.2642,
+    "walk": 0.0968
+  },
+  "target_source": "Chakirov & Fourie (2014), Tab. 10, Case 1 (mean over 5 seeds)",
+  "tolerance": 0.005,
+  "drift_window": 50,
+  "max_drift": 0.003,
+  "lr": "adaptive",
+  "lr_base": 0.5,
+  "initial_asc": {
+    "car": -0.1441807426996282,
+    "pt": 0.2641978172003697,
+    "walk": 0.0
+  },
+  "config": "config.xml",
+  "warm_start": "final-plans-for-hubs.xml.gz",
+  "threads": 8,
+  "qsim_threads": 1
+}

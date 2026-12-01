@@ -1,5 +1,22 @@
 # Calibration results: Sioux Falls 2026 base scenario
 
+## v2026.4 coordinated bus timetable
+
+The full-population calibration used one seed and the five-line timetable with 740 daily departures.
+Run 008 met the Case 1 tolerance at iteration 500 and the stability criterion before innovation stopped at iteration 450.
+The release distributes the final plan population from that run.
+
+| Mode | Case 1 target | Iteration 500 | Difference (pp) | Mode constant |
+|---|---:|---:|---:|---:|
+| Car | 63.90% | 63.46% | −0.44 | −0.22532985280136764 |
+| Public transport | 26.42% | 26.82% | +0.40 | 0.07552996944941118 |
+| Walk | 9.68% | 9.73% | +0.05 | 0 |
+
+The [calibration archive](calibration-data/bustakt-knoten-case1/) contains per-run shares, parameter files,
+the study settings, hub platforms, scheduled times at the hubs and the transfer comparison.
+
+## Earlier releases
+
 Calibrated on 2026-10-31. Short version: the two mode constants in `scenarios/siouxfalls-2026/config.xml` were tuned
 until the simulated modal split matches the published one of the Sioux Falls scenario to within half a percentage
 point. A repeat run in this repository, with the final constants and the same protocol, ended at the same
